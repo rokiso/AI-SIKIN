@@ -81,6 +81,20 @@ export default function SkincareGuidePage() {
       <RoutineGuide />
       <SeasonalMoistureGuide />
       <section
+        aria-labelledby="guide-ingredients-heading"
+        className="space-y-3 rounded-2xl border border-primary-200 bg-primary-50 p-5"
+      >
+        <h2 id="guide-ingredients-heading" className="text-lg font-semibold text-primary-800">
+          제품에 적힌 성분이 궁금하다면
+        </h2>
+        <p className="text-sm leading-relaxed text-neutral-700">
+          보습·진정 같은 역할과 성분 이름으로 찾아보고, 사용 시 살펴볼 점을 알아봐요.
+        </p>
+        <Link href="/catalog/products/ingredients" className="button-secondary w-full">
+          화장품 성분 사전 보기
+        </Link>
+      </section>
+      <section
         aria-labelledby="guide-next-heading"
         className="space-y-3 border-t border-neutral-200 pt-6"
       >

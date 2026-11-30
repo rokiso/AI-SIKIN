@@ -52,6 +52,9 @@ export default async function ProductsPage({
           className="shrink-0 text-primary-700"
         />
       </Link>
+      <Link href="/catalog/products/ingredients" className="button-secondary w-full">
+        화장품 성분 사전 · 이름과 역할로 찾아보기
+      </Link>
       {reportId !== null && reportId !== undefined ? (
         <ProductRecommendationsLoader
           key={String(reportId)}
