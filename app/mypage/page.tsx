@@ -36,6 +36,9 @@ export default async function MyPage() {
         {session.isAuthenticated ? <LogoutButton /> : <SocialAuthModal />}
       </section>
       <MyHistory />
+      <Link href="/routine" className="button-secondary w-full">
+        내 스킨케어 루틴
+      </Link>
       {session.isAuthenticated && isSnapshotMilestonesEnabled() && <StreakBadge />}
       <Link href="/snapshot" className="button-secondary flex justify-between">
         데일리 기록 안내

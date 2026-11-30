@@ -60,10 +60,35 @@ model User {
   dailySnapshots     DailySnapshot[]
   snapshotMilestones SnapshotMilestoneReport[]
   consentHistory     UserConsentHistory[]
+  skincareRoutine    SkincareRoutine?
   createdAt          DateTime             @default(now()) @db.Timestamptz @map("created_at")
   updatedAt          DateTime             @updatedAt @db.Timestamptz @map("updated_at")
 
   @@map("users")
+}
+
+model SkincareRoutine {
+  userId String @id @map("user_id")
+  plan Json @db.JsonB
+  revision Int @default(0)
+  updatedAt DateTime @updatedAt @db.Timestamptz @map("updated_at")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  days SkincareRoutineDay[]
+
+  @@map("skincare_routines")
+}
+
+model SkincareRoutineDay {
+  userId String @map("user_id")
+  recordDate DateTime @db.Date @map("record_date")
+  amUsed Json @db.JsonB @map("am_used")
+  pmUsed Json @db.JsonB @map("pm_used")
+  note String @default("") @db.Text
+  updatedAt DateTime @updatedAt @db.Timestamptz @map("updated_at")
+  routine SkincareRoutine @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([userId, recordDate])
+  @@map("skincare_routine_days")
 }
 
 model UserAccount {

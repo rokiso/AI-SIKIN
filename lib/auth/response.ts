@@ -43,7 +43,7 @@ export function requireSameOrigin(request: Request) {
   )
     throw new AuthError(403, "FORBIDDEN_REQUEST", "같은 사이트에서 다시 요청해 주세요.");
 }
-export async function smallJson(request: Request): Promise<unknown> {
+export async function smallJson(request: Request, maxBytes = 8192): Promise<unknown> {
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
     throw new AuthError(400, "INVALID_AUTH_REQUEST", "요청 내용을 확인해 주세요.");
   const reader = request.body?.getReader();
@@ -56,7 +56,7 @@ export async function smallJson(request: Request): Promise<unknown> {
       const { value, done } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 8192) {
+      if (size > maxBytes) {
         await reader.cancel();
         throw new AuthError(400, "INVALID_AUTH_REQUEST", "요청 내용이 너무 큽니다.");
       }

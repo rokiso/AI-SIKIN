@@ -145,8 +145,8 @@ function DeletionDialog({ close }: { close: () => void }) {
       <div id="account-deletion-warning" className="space-y-2 text-sm leading-relaxed">
         <p className="font-semibold text-status-danger">탈퇴하면 기록을 복구할 수 없습니다.</p>
         <p>
-          계정, 동의 이력, 진단 결과, 데일리 기록과 연결된 원본 사진을 영구 삭제합니다. 사진 삭제가
-          확인되어야 탈퇴가 완료됩니다.
+          계정, 동의 이력, 진단 결과, 데일리 기록과 연결된 원본 사진, 내 루틴의 제품·배치·사용
+          체크·느낌 메모를 영구 삭제합니다. 사진 삭제가 확인되어야 탈퇴가 완료됩니다.
         </p>
         <p>
           처리 중 오류가 발생하면 계정은 유지될 수 있지만, 이미 삭제된 사진은 복구되지 않습니다.
@@ -154,7 +154,7 @@ function DeletionDialog({ close }: { close: () => void }) {
       </div>
       {summary ? (
         <p className="rounded-xl bg-surface-muted p-3 text-sm">
-          삭제 대상: 진단 이력 {summary.diagnostics}건 · 데일리 기록 {summary.snapshots}건
+          진단·사진 기록 수: 진단 이력 {summary.diagnostics}건 · 데일리 기록 {summary.snapshots}건
         </p>
       ) : summaryError ? (
         <div role="alert" className="text-sm text-status-danger">

@@ -35,6 +35,11 @@ export async function deleteAccount(userId: string, sessionToken: string) {
         .digest("hex");
       // Detect missing audit migration/configuration before irreversible storage work.
       await tx.deletionAuditLog.findFirst({ where: { userHash }, select: { id: true } });
+      // Fail before irreversible image deletion if the routine migration is unavailable.
+      const routineCounts = await Promise.all([
+        tx.skincareRoutine.count({ where: { userId } }),
+        tx.skincareRoutineDay.count({ where: { userId } }),
+      ]);
 
       // Include in-flight/unconfirmed uploads, not just images that reached the timeline.
       const uploads = await tx.imageUploadSession.findMany({ where: { userId } });
@@ -120,7 +125,8 @@ export async function deleteAccount(userId: string, sessionToken: string) {
         reportIds.length +
         clicks.count +
         inference.count +
-        counts.reduce((a, b) => a + b, 0);
+        counts.reduce((a, b) => a + b, 0) +
+        routineCounts.reduce((a, b) => a + b, 0);
       await tx.user.delete({ where: { id: userId } });
       const deletedAt = new Date();
       await tx.deletionAuditLog.create({

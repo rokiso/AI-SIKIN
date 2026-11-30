@@ -78,7 +78,11 @@ export function SocialLoginButtons({ returnPath }: { returnPath: string }) {
     </div>
   );
 }
-export function SocialAuthModal() {
+export function SocialAuthModal({
+  triggerLabel = "로그인하고 결과 보관하기",
+}: {
+  triggerLabel?: string;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const pathname = usePathname();
   return (
@@ -88,7 +92,7 @@ export function SocialAuthModal() {
         className="button-primary mt-4"
         onClick={() => dialog.current?.showModal()}
       >
-        로그인하고 결과 보관하기
+        {triggerLabel}
       </button>
       <dialog
         ref={dialog}

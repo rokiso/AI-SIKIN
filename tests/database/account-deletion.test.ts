@@ -171,6 +171,21 @@ describe("authenticated account erasure", () => {
   });
   it("deletes owned rows and orphan logs, preserves another user, revokes token and expires cookies", async () => {
     const f = await fixture();
+    for (const userId of [f.user.id, f.other.id])
+      await db.skincareRoutine.create({
+        data: {
+          userId,
+          plan: { products: [], am: [], pm: [] },
+          days: {
+            create: {
+              recordDate: new Date("2026-11-30T00:00:00Z"),
+              amUsed: [],
+              pmUsed: [],
+              note: "개인 루틴 느낌 메모",
+            },
+          },
+        },
+      });
     expect((await (await GET()).json()).data).toEqual({ diagnostics: 1, snapshots: 1 });
     const res = await DELETE(request(body, undefined, { "x-user-id": f.other.id }));
     expect(res.status).toBe(200);
@@ -188,8 +203,11 @@ describe("authenticated account erasure", () => {
       await db.imageUploadSession.count({ where: { userId: f.user.id } }),
       await db.dailySnapshot.count({ where: { userId: f.user.id } }),
       await db.authSession.count({ where: { userId: f.user.id } }),
+      await db.skincareRoutine.count({ where: { userId: f.user.id } }),
+      await db.skincareRoutineDay.count({ where: { userId: f.user.id } }),
     ])
       expect(count).toBe(0);
+    expect(await db.skincareRoutineDay.count({ where: { userId: f.other.id } })).toBe(1);
     expect(await db.aiInferenceAuditLog.findUnique({ where: { id: logs[0] } })).toBeNull();
     expect(await db.affiliateClickLog.findUnique({ where: { id: clicks[0] } })).toBeNull();
     const audit = await captureAudit();

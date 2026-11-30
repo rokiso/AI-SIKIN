@@ -56,7 +56,7 @@ describe("dashboard screen states", () => {
     expect(screen.getByText("정밀 피부 분석(바우만 16타입)")).toBeDefined();
     expect(
       screen.getByRole("navigation", { name: "맞춤 관리 바로가기" }).querySelectorAll("a"),
-    ).toHaveLength(5);
+    ).toHaveLength(6);
     expect(screen.getByRole("link", { name: /피부 고민별 관리 가이드/ }).getAttribute("href")).toBe(
       "/catalog/products/concerns",
     );

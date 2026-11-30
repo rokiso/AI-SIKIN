@@ -3,6 +3,12 @@ import { ArrowUpRight, CalendarDays, FlaskConical, BookOpen } from "lucide-react
 
 const destinations = [
   {
+    href: "/routine",
+    title: "내 스킨케어 루틴",
+    description: "가진 제품과 아침·저녁 사용을 정리해요",
+    icon: FlaskConical,
+  },
+  {
     href: "/catalog/products/concerns",
     title: "피부 고민별 관리 가이드",
     description: "새 제품보다 생활·사용 습관부터 살펴봐요",
