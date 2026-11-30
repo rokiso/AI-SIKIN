@@ -81,6 +81,20 @@ export default function SkincareGuidePage() {
       <RoutineGuide />
       <SeasonalMoistureGuide />
       <section
+        aria-labelledby="guide-concerns-heading"
+        className="space-y-3 rounded-2xl border border-neutral-200 bg-surface-muted p-5"
+      >
+        <h2 id="guide-concerns-heading" className="text-lg font-semibold text-neutral-900">
+          지금 느끼는 고민이 있다면
+        </h2>
+        <p className="text-sm leading-relaxed text-neutral-700">
+          당김부터 번들거림·잡티·탄력까지, 제품을 더하기 전에 살펴볼 습관과 기본 관리를 알아봐요.
+        </p>
+        <Link href="/catalog/products/concerns" className="button-secondary w-full">
+          피부 고민별 관리 가이드 보기
+        </Link>
+      </section>
+      <section
         aria-labelledby="guide-ingredients-heading"
         className="space-y-3 rounded-2xl border border-primary-200 bg-primary-50 p-5"
       >

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import {
   dictionaryIngredients,
@@ -15,6 +15,25 @@ export function IngredientDictionary() {
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [role, setRole] = useState<IngredientRoleFilter>("all");
+  useEffect(() => {
+    function revealLinkedIngredient() {
+      const hash = window.location.hash.slice(1);
+      const ingredient = dictionaryIngredients.find(
+        (item) => item.id === hash || encodeURIComponent(item.id) === hash,
+      );
+      if (!ingredient) return;
+      const target = document.getElementById(ingredient.id);
+      const disclosure = target?.closest("details");
+      if (target && disclosure) {
+        disclosure.open = true;
+        target.scrollIntoView({ block: "start" });
+      }
+    }
+    // Next.js client navigation does not reliably reveal a fragment in closed details.
+    revealLinkedIngredient();
+    window.addEventListener("hashchange", revealLinkedIngredient);
+    return () => window.removeEventListener("hashchange", revealLinkedIngredient);
+  }, []);
   const matches = searchDictionary(query, role);
   const roleLabel = ingredientRoles.find((item) => item.value === role)?.label ?? "전체";
   function reset() {
@@ -132,7 +151,10 @@ export function IngredientDictionary() {
                       className="shrink-0 text-neutral-600 group-open:rotate-180"
                     />
                   </summary>
-                  <div className="space-y-4 px-4 pb-5 text-sm leading-relaxed text-neutral-700">
+                  <div
+                    id={ingredient.id}
+                    className="scroll-mt-24 space-y-4 px-4 pb-5 text-sm leading-relaxed text-neutral-700"
+                  >
                     <p className="text-xs font-medium text-primary-700">
                       {ingredient.roles
                         .map((value) => ingredientRoles.find((item) => item.value === value)?.label)

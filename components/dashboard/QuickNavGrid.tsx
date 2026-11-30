@@ -3,6 +3,12 @@ import { ArrowUpRight, CalendarDays, FlaskConical, BookOpen } from "lucide-react
 
 const destinations = [
   {
+    href: "/catalog/products/concerns",
+    title: "피부 고민별 관리 가이드",
+    description: "새 제품보다 생활·사용 습관부터 살펴봐요",
+    icon: BookOpen,
+  },
+  {
     href: "/catalog/products/guide",
     title: "스킨케어가 처음이라면",
     description: "토너·앰플·크림의 역할부터 알아봐요",
