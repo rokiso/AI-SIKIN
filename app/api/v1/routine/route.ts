@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   try {
     requireSameOrigin(request);
     const userId = await member(request);
-    const parsed = mutationSchema.safeParse(await smallJson(request, 32768));
+    const parsed = mutationSchema.safeParse(await smallJson(request, 65536));
     if (!parsed.success)
       throw new AuthError(
         400,

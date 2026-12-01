@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cabinetInfoSchema, isProductInUse } from "./cabinet";
 
 export const productKinds = {
   CLEANSER: "클렌저",
@@ -18,7 +19,10 @@ export const productInputSchema = z
     note: z.string().trim().max(200),
   })
   .strict();
-export const ownedProductSchema = productInputSchema.extend({ id: z.uuid() });
+export const ownedProductSchema = productInputSchema.extend({
+  id: z.uuid(),
+  storage: cabinetInfoSchema.optional(),
+});
 export type ProductInput = z.infer<typeof productInputSchema>;
 export type OwnedProduct = z.infer<typeof ownedProductSchema>;
 export const planSchema = z
@@ -33,7 +37,12 @@ export const planSchema = z
     if (
       ids.size !== plan.products.length ||
       [plan.am, plan.pm].some(
-        (order) => new Set(order).size !== order.length || order.some((id) => !ids.has(id)),
+        (order) =>
+          new Set(order).size !== order.length ||
+          order.some(
+            (id) =>
+              !ids.has(id) || !isProductInUse(plan.products.find((product) => product.id === id)!),
+          ),
       )
     )
       ctx.addIssue({ code: "custom", message: "제품과 배치를 확인해 주세요." });
@@ -53,6 +62,7 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("add"), product: productInputSchema }).strict(),
   z.object({ type: z.literal("edit"), id: z.uuid(), product: productInputSchema }).strict(),
   z.object({ type: z.literal("delete"), id: z.uuid() }).strict(),
+  z.object({ type: z.literal("cabinet"), id: z.uuid(), storage: cabinetInfoSchema }).strict(),
   z.object({ type: z.literal("place"), id: z.uuid(), period: periodSchema }).strict(),
   z.object({ type: z.literal("unplace"), id: z.uuid(), period: periodSchema }).strict(),
   z
@@ -139,7 +149,7 @@ export function applyRoutineCommand(
           "PRODUCT_NOT_FOUND",
           "내 루틴에서 제품을 찾지 못했어요. 다시 불러와 주세요.",
         );
-      next.products[index] = { ...command.product, id: command.id };
+      next.products[index] = { ...next.products[index], ...command.product, id: command.id };
     }
   } else if (command.type === "import") {
     if (next.products.length)
@@ -154,6 +164,16 @@ export function applyRoutineCommand(
         "INVALID_START_DATE",
         "체험 제품의 사용 시작일을 확인해 주세요.",
       );
+    if (
+      command.plan.products.some(
+        (product) => product.storage?.openedOn && product.storage.openedOn > today,
+      )
+    )
+      throw new RoutineRuleError(
+        400,
+        "INVALID_CABINET_DATA",
+        "체험 제품의 개봉일은 오늘 또는 이전 날짜로 입력해 주세요.",
+      );
     const ids = new Map(command.plan.products.map((product) => [product.id, newId()]));
     next.products = command.plan.products.map((product) => ({
       ...product,
@@ -163,17 +183,36 @@ export function applyRoutineCommand(
     next.pm = command.plan.pm.map((id) => ids.get(id)!);
   } else if (command.type === "note") nextDay.note = command.text;
   else {
-    if (!next.products.some((product) => product.id === command.id))
+    const product = next.products.find((product) => product.id === command.id);
+    if (!product)
       throw new RoutineRuleError(
         404,
         "PRODUCT_NOT_FOUND",
         "내 루틴에서 제품을 찾지 못했어요. 다시 불러와 주세요.",
       );
-    if (command.type === "delete") {
+    if (command.type === "cabinet") {
+      if (command.storage.openedOn && command.storage.openedOn > today)
+        throw new RoutineRuleError(
+          400,
+          "INVALID_CABINET_DATA",
+          "개봉일은 오늘 또는 이전 날짜로 입력해 주세요.",
+        );
+      product.storage = command.storage;
+      if (!isProductInUse(product)) {
+        next.am = next.am.filter((id) => id !== command.id);
+        next.pm = next.pm.filter((id) => id !== command.id);
+      }
+    } else if (command.type === "delete") {
       next.products = next.products.filter((product) => product.id !== command.id);
       next.am = next.am.filter((id) => id !== command.id);
       next.pm = next.pm.filter((id) => id !== command.id);
     } else if (command.type === "place") {
+      if (!isProductInUse(product))
+        throw new RoutineRuleError(
+          400,
+          "INACTIVE_PRODUCT",
+          "완료·중단한 제품은 보관함에서 사용 중으로 바꾼 뒤 필요한 루틴에 직접 배치해 주세요.",
+        );
       if (!next[command.period].includes(command.id)) next[command.period].push(command.id);
     } else {
       const order = next[command.period],

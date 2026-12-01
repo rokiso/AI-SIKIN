@@ -39,6 +39,9 @@ export default async function MyPage() {
       <Link href="/routine" className="button-secondary w-full">
         내 스킨케어 루틴
       </Link>
+      <Link href="/routine/cabinet" className="button-secondary w-full">
+        내 화장품 보관함
+      </Link>
       {session.isAuthenticated && isSnapshotMilestonesEnabled() && <StreakBadge />}
       <Link href="/snapshot" className="button-secondary flex justify-between">
         데일리 기록 안내

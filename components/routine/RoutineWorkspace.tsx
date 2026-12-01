@@ -24,8 +24,16 @@ import {
   type RoutinePlan,
 } from "@/lib/routine/types";
 import { ProductForm } from "./ProductForm";
+import { CabinetView } from "./CabinetView";
+import { cabinetStatuses, isProductInUse } from "@/lib/routine/cabinet";
 
-export function RoutineWorkspace({ isMember }: { isMember: boolean }) {
+export function RoutineWorkspace({
+  isMember,
+  view = "routine",
+}: {
+  isMember: boolean;
+  view?: "routine" | "cabinet";
+}) {
   const [data, setData] = useState<RoutineData | null>(null);
   const [trialPlan, setTrialPlan] = useState<RoutinePlan | null>(null);
   const [loading, setLoading] = useState(true);
@@ -41,6 +49,27 @@ export function RoutineWorkspace({ isMember }: { isMember: boolean }) {
   const lock = useRef(false);
   const work = useRef<AbortController | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const revealedHash = useRef("");
+  useEffect(() => {
+    if (!data) return;
+    function revealSection() {
+      const hash = window.location.hash.slice(1);
+      if (
+        !["routine-products-heading", "routine-am-heading", "routine-pm-heading"].includes(hash) ||
+        revealedHash.current === hash
+      )
+        return;
+      const target = document.getElementById(hash);
+      if (target) {
+        revealedHash.current = hash;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "start" });
+      }
+    }
+    revealSection();
+    window.addEventListener("hashchange", revealSection);
+    return () => window.removeEventListener("hashchange", revealSection);
+  }, [data, view]);
   useEffect(() => () => work.current?.abort(), []);
   useEffect(() => {
     const controller = new AbortController();
@@ -76,7 +105,7 @@ export function RoutineWorkspace({ isMember }: { isMember: boolean }) {
     }
     void load();
     return () => controller.abort();
-  }, [isMember, refresh]);
+  }, [isMember, refresh, view]);
   useEffect(() => {
     function checkDay() {
       if (
@@ -153,6 +182,8 @@ export function RoutineWorkspace({ isMember }: { isMember: boolean }) {
             "INVALID_ROUTINE_INPUT",
             "ROUTINE_LIMIT",
             "ROUTINE_NOT_EMPTY",
+            "INVALID_CABINET_DATA",
+            "INACTIVE_PRODUCT",
           ].includes(reason.code),
       );
       if (!controller.signal.aborted)
@@ -172,7 +203,11 @@ export function RoutineWorkspace({ isMember }: { isMember: boolean }) {
     requestAnimationFrame(() => addButton.current?.focus());
   }
   function clearTrial() {
-    if (!window.confirm("이 탭의 체험 제품·배치·체크·메모를 비울까요? 계정 기록은 바뀌지 않아요."))
+    if (
+      !window.confirm(
+        "이 탭의 체험 제품·보관 정보·배치·체크·메모를 함께 비울까요? 계정 기록은 바뀌지 않아요.",
+      )
+    )
       return;
     try {
       sessionStorage.removeItem(trialKey);
@@ -201,7 +236,11 @@ export function RoutineWorkspace({ isMember }: { isMember: boolean }) {
         className="space-y-3 rounded-2xl border border-primary-200 bg-primary-50 p-4 text-sm leading-relaxed text-neutral-700"
       >
         <h2 id="routine-mode-heading" className="font-semibold text-primary-800">
-          {isMember ? "로그인 계정에 저장하는 루틴" : "로그인 전 · 현재 탭에서 체험"}
+          {isMember
+            ? view === "cabinet"
+              ? "로그인 계정에 저장하는 보관함"
+              : "로그인 계정에 저장하는 루틴"
+            : "로그인 전 · 현재 탭에서 체험"}
         </h2>
         <p>
           {isMember
@@ -211,10 +250,14 @@ export function RoutineWorkspace({ isMember }: { isMember: boolean }) {
         {!isMember && (
           <>
             <p>
-              로그인 후 계정에 제품이 없을 때만 제품·배치를 직접 복사할 수 있어요. 체험 사용 체크와
-              느낌 메모는 이전하지 않아요.
+              로그인 후 계정에 제품이 없을 때만 제품·보관 정보·배치를 직접 복사할 수 있어요. 체험
+              사용 체크와 느낌 메모는 이전하지 않아요.
             </p>
-            <SocialAuthModal triggerLabel="로그인하고 루틴 저장하기" />
+            <SocialAuthModal
+              triggerLabel={
+                view === "cabinet" ? "로그인하고 보관함 저장하기" : "로그인하고 루틴 저장하기"
+              }
+            />
           </>
         )}
         {trialPlan?.products.length || (!isMember && data?.plan.products.length) ? (
@@ -253,7 +296,7 @@ export function RoutineWorkspace({ isMember }: { isMember: boolean }) {
             disabled={loading || pending}
             className="button-secondary w-full"
           >
-            루틴 다시 불러오기
+            {view === "cabinet" ? "보관함 다시 불러오기" : "루틴 다시 불러오기"}
           </button>
           {isMember && (
             <Link href="/mypage" className="button-secondary w-full">
@@ -266,13 +309,17 @@ export function RoutineWorkspace({ isMember }: { isMember: boolean }) {
         {pending ? "변경을 처리하고 있어요…" : message}
       </p>
       {data && (
-        <fieldset disabled={disabled} aria-label="내 루틴 편집" className="min-w-0 space-y-6">
+        <fieldset
+          disabled={disabled}
+          aria-label={view === "cabinet" ? "내 보관함 편집" : "내 루틴 편집"}
+          className="min-w-0 space-y-6"
+        >
           {isMember && trialPlan?.products.length && !data.plan.products.length ? (
             <section className="space-y-3 rounded-2xl border border-neutral-200 p-4 text-sm leading-relaxed">
               <h2 className="font-semibold">이 탭에서 체험한 제품이 있어요</h2>
               <p>
-                체험 제품 {trialPlan.products.length}개와 아침·저녁 배치만 복사해요. 체크와 느낌
-                메모는 옮기지 않으며 기존 계정 루틴을 덮어쓰지 않아요.
+                체험 제품 {trialPlan.products.length}개와 보관 정보·아침·저녁 배치를 복사해요.
+                체크와 느낌 메모는 옮기지 않으며 기존 계정 루틴을 덮어쓰지 않아요.
               </p>
               <ul className="list-inside list-disc">
                 {trialPlan.products.map((item) => (
@@ -290,304 +337,330 @@ export function RoutineWorkspace({ isMember }: { isMember: boolean }) {
               </button>
             </section>
           ) : null}
-          <section aria-labelledby="routine-products-heading" className="space-y-3">
-            <h2 id="routine-products-heading" className="text-lg font-semibold">
-              가지고 있는 제품{" "}
-              <span className="text-sm font-normal text-neutral-600">
-                {data.plan.products.length}/20
-              </span>
-            </h2>
-            <p className="text-sm leading-relaxed text-neutral-600">
-              제품을 등록한 뒤 필요한 시간대에만 배치해요. 이름을 누르면 수정하거나 루틴에서 뺄 수
-              있어요.
-            </p>
-            <button
-              ref={addButton}
-              type="button"
-              disabled={disabled || data.plan.products.length >= 20}
-              onClick={() => setEditor("new")}
-              className="button-primary w-full"
-            >
-              제품 등록하기
-            </button>
-            {editor && (
-              <ProductForm
-                key={editor === "new" ? "new" : editor.id}
-                product={editor === "new" ? null : editor}
-                today={data.today}
-                busy={disabled}
-                close={closeEditor}
-                save={async (product) => {
-                  if (
-                    await run(
-                      editor === "new"
-                        ? { type: "add", product }
-                        : { type: "edit", id: editor.id, product },
-                      "제품 정보를 반영했어요.",
-                    )
-                  )
-                    closeEditor();
-                }}
-              />
-            )}
-            {!data.plan.products.length && (
-              <p className="rounded-xl bg-surface-muted p-4 text-sm leading-relaxed">
-                아직 등록한 제품이 없어요. 새로 사지 않아도 돼요. 지금 쓰는 제품 하나부터
-                적어보세요.
-              </p>
-            )}
-            <ul aria-label="내 제품 목록" className="space-y-3">
-              {data.plan.products.map((product) => (
-                <li key={product.id}>
-                  <details className="rounded-2xl border border-neutral-200 p-4">
-                    <summary className="min-h-11 cursor-pointer text-sm font-semibold">
-                      {product.name}
-                      <span className="mt-1 block text-xs font-normal text-neutral-600">
-                        {productKinds[product.kind]}
-                      </span>
-                    </summary>
-                    <div className="mt-3 space-y-3 text-sm leading-relaxed">
-                      <p>사용 시작일: {product.startedOn ?? "기록하지 않음"}</p>
-                      {product.note && <p className="whitespace-pre-wrap">{product.note}</p>}
-                      <div className="flex flex-wrap gap-2">
-                        {(["am", "pm"] as const).map((period) => (
-                          <button
-                            key={period}
-                            type="button"
-                            className="button-secondary flex-1"
-                            disabled={disabled || data.plan[period].includes(product.id)}
-                            onClick={() =>
-                              void run(
-                                { type: "place", id: product.id, period },
-                                `${product.name} ${period === "am" ? "아침" : "저녁"} 배치`,
-                              )
-                            }
-                          >
-                            {period === "am" ? "아침" : "저녁"}에 배치
-                          </button>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setEditor(product)}
-                        className="button-secondary w-full"
-                      >
-                        제품 정보 수정
-                      </button>
-                      <button
-                        type="button"
-                        className="button-secondary w-full"
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `${product.name} 제품과 아침·저녁 배치를 삭제할까요? 느낌 메모는 남겨둬요.`,
-                            )
-                          )
-                            void run(
-                              { type: "delete", id: product.id },
-                              "제품과 배치를 삭제했어요.",
-                            );
-                        }}
-                      >
-                        제품 삭제
-                      </button>
-                    </div>
-                  </details>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <section
-            aria-labelledby="routine-basics-heading"
-            className="space-y-2 rounded-2xl bg-surface-muted p-4 text-sm leading-relaxed"
-          >
-            <h2 id="routine-basics-heading" className="font-semibold">
-              적은 단계로도 괜찮아요
-            </h2>
-            <p>
-              {productRoles[1].note} {productRoles[2].use}
-            </p>
-            <p>
-              일반적으로 세안 뒤 선택 제품·보습을 살펴보고, 낮에는 자외선 차단을 더해요. 실제 제품
-              사용법을 우선하고, 같은 역할을 모두 겹칠 필요는 없어요.
-            </p>
-            <Link href="/catalog/products/guide" className="button-secondary w-full">
-              제품 역할·사용 순서 알아보기
-            </Link>
-          </section>
-          <p className="text-sm font-medium">오늘 {data.today} · 한국 시간 기준</p>
-          {(["am", "pm"] as const).map((period) => {
-            const label = period === "am" ? "아침" : "저녁",
-              duplicates = repeatedRoles(data.plan, period),
-              used = period === "am" ? data.day.amUsed : data.day.pmUsed;
-            return (
-              <section
-                key={period}
-                aria-labelledby={`routine-${period}-heading`}
-                className="space-y-3"
-              >
-                <h2 id={`routine-${period}-heading`} className="text-lg font-semibold">
-                  {label} 루틴
+          {view === "cabinet" ? (
+            <CabinetView data={data} busy={disabled} run={run} />
+          ) : (
+            <>
+              <Link href="/routine/cabinet" className="button-secondary w-full">
+                내 화장품 보관함 · 개봉·기한·사용 상태
+              </Link>
+              <section aria-labelledby="routine-products-heading" className="space-y-3">
+                <h2 id="routine-products-heading" tabIndex={-1} className="text-lg font-semibold">
+                  가지고 있는 제품{" "}
+                  <span className="text-sm font-normal text-neutral-600">
+                    {data.plan.products.length}/20
+                  </span>
                 </h2>
-                {duplicates.length > 0 && (
-                  <p className="rounded-xl bg-primary-50 p-4 text-sm leading-relaxed">
-                    비슷한 역할이 여러 개예요: {duplicates.join(", ")}. 모두 쓸 필요는 없어요. 사용
-                    목적과 사용법을 살펴보고 필요한 것만 남겨도 괜찮아요. 이 안내는 위험 여부를
-                    판정한 것이 아니에요.
+                <p className="text-sm leading-relaxed text-neutral-600">
+                  제품을 등록한 뒤 필요한 시간대에만 배치해요. 이름을 누르면 수정하거나 루틴에서 뺄
+                  수 있어요.
+                </p>
+                <button
+                  ref={addButton}
+                  type="button"
+                  disabled={disabled || data.plan.products.length >= 20}
+                  onClick={() => setEditor("new")}
+                  className="button-primary w-full"
+                >
+                  제품 등록하기
+                </button>
+                {editor && (
+                  <ProductForm
+                    key={editor === "new" ? "new" : editor.id}
+                    product={editor === "new" ? null : editor}
+                    today={data.today}
+                    busy={disabled}
+                    close={closeEditor}
+                    save={async (product) => {
+                      if (
+                        await run(
+                          editor === "new"
+                            ? { type: "add", product }
+                            : { type: "edit", id: editor.id, product },
+                          "제품 정보를 반영했어요.",
+                        )
+                      )
+                        closeEditor();
+                    }}
+                  />
+                )}
+                {!data.plan.products.length && (
+                  <p className="rounded-xl bg-surface-muted p-4 text-sm leading-relaxed">
+                    아직 등록한 제품이 없어요. 새로 사지 않아도 돼요. 지금 쓰는 제품 하나부터
+                    적어보세요.
                   </p>
                 )}
-                {!data.plan[period].length && (
-                  <p className="rounded-xl bg-surface-muted p-4 text-sm">
-                    아직 {label}에 배치한 제품이 없어요. 내 제품 목록에서 골라보세요.
-                  </p>
-                )}
-                <ol aria-label={`${label} 제품 사용 순서`} className="space-y-3">
-                  {data.plan[period].map((id, index) => {
-                    const product = data.plan.products.find((item) => item.id === id)!;
-                    return (
-                      <li
-                        key={id}
-                        id={`${period}-${id}`}
-                        tabIndex={-1}
-                        className="scroll-mt-24 space-y-3 rounded-2xl border border-neutral-200 p-4 text-sm"
-                      >
-                        <h3 className="font-semibold">
-                          {index + 1}. {product.name}
-                        </h3>
-                        <p className="text-xs text-neutral-600">{productKinds[product.kind]}</p>
-                        <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-neutral-200 p-3">
-                          <input
-                            type="checkbox"
-                            className="h-5 w-5 accent-primary-700"
-                            checked={used.includes(id)}
-                            onChange={(event) =>
-                              void run(
-                                {
-                                  type: "check",
-                                  id,
-                                  period,
-                                  checked: event.target.checked,
-                                  date: data.today,
-                                },
-                                `${product.name} 오늘 ${label} 사용 체크 변경`,
-                              )
-                            }
-                          />
-                          오늘 {label} 사용했어요
-                        </label>
-                        <div className="flex flex-wrap gap-2">
+                <ul aria-label="내 제품 목록" className="space-y-3">
+                  {data.plan.products.map((product) => (
+                    <li key={product.id}>
+                      <details className="rounded-2xl border border-neutral-200 p-4">
+                        <summary className="min-h-11 cursor-pointer text-sm font-semibold">
+                          {product.name}
+                          <span className="mt-1 block text-xs font-normal text-neutral-600">
+                            {productKinds[product.kind]}
+                          </span>
+                        </summary>
+                        <div className="mt-3 space-y-3 text-sm leading-relaxed">
+                          <p>사용 시작일: {product.startedOn ?? "기록하지 않음"}</p>
+                          {!isProductInUse(product) && (
+                            <p className="rounded-xl bg-surface-muted p-3">
+                              {cabinetStatuses[product.storage!.status]} · 배치에서 정리한
+                              제품이에요. 보관함에 제품 정보가 남아 있어요.
+                            </p>
+                          )}
+                          {product.note && <p className="whitespace-pre-wrap">{product.note}</p>}
+                          <div className="flex flex-wrap gap-2">
+                            {(["am", "pm"] as const).map((period) => (
+                              <button
+                                key={period}
+                                type="button"
+                                className="button-secondary flex-1"
+                                disabled={
+                                  disabled ||
+                                  !isProductInUse(product) ||
+                                  data.plan[period].includes(product.id)
+                                }
+                                onClick={() =>
+                                  void run(
+                                    { type: "place", id: product.id, period },
+                                    `${product.name} ${period === "am" ? "아침" : "저녁"} 배치`,
+                                  )
+                                }
+                              >
+                                {period === "am" ? "아침" : "저녁"}에 배치
+                              </button>
+                            ))}
+                          </div>
                           <button
                             type="button"
-                            disabled={disabled || index === 0}
-                            aria-label={`${product.name} ${label} 순서 위로`}
-                            className="button-secondary flex-1"
-                            onClick={() =>
-                              void run(
-                                { type: "move", id, period, direction: "up" },
-                                `${product.name} 순서를 위로 옮겼어요.`,
-                                `${period}-${id}`,
-                              )
-                            }
+                            onClick={() => setEditor(product)}
+                            className="button-secondary w-full"
                           >
-                            <ArrowUp aria-hidden="true" size={18} strokeWidth={1.75} />
-                            위로
+                            제품 정보 수정
                           </button>
                           <button
                             type="button"
-                            disabled={disabled || index === data.plan[period].length - 1}
-                            aria-label={`${product.name} ${label} 순서 아래로`}
-                            className="button-secondary flex-1"
-                            onClick={() =>
-                              void run(
-                                { type: "move", id, period, direction: "down" },
-                                `${product.name} 순서를 아래로 옮겼어요.`,
-                                `${period}-${id}`,
+                            className="button-secondary w-full"
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `${product.name} 제품·보관 정보와 아침·저녁 배치를 삭제할까요? 느낌 메모는 남겨둬요.`,
+                                )
                               )
-                            }
+                                void run(
+                                  { type: "delete", id: product.id },
+                                  "제품과 배치를 삭제했어요.",
+                                );
+                            }}
                           >
-                            <ArrowDown aria-hidden="true" size={18} strokeWidth={1.75} />
-                            아래로
+                            제품 삭제
                           </button>
                         </div>
-                        <button
-                          type="button"
-                          className="button-secondary w-full"
-                          onClick={() =>
-                            void run(
-                              { type: "unplace", id, period },
-                              `${label} 배치만 뺐어요. 내 제품 목록에는 남아 있어요.`,
-                            )
-                          }
-                        >
-                          {label} 루틴에서만 빼기
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
               </section>
-            );
-          })}
-          <section aria-labelledby="routine-feeling-heading" className="space-y-3">
-            <h2 id="routine-feeling-heading" className="text-lg font-semibold">
-              오늘 사용 후 느낀 점
-            </h2>
-            <p id="routine-causality" className="text-sm leading-relaxed text-neutral-600">
-              당김·번들거림·따가움과 사용 시점, 달라진 환경 등을 적어보세요. 함께 사용한
-              제품·세안·환경 등 여러 요인이 있을 수 있어요. 특정 제품이 원인이라고 자동 판단하지
-              않아요.
-            </p>
-            <label htmlFor="routine-feeling" className="block text-sm font-medium">
-              느낌 메모 (선택 · 500자)
-            </label>
-            <textarea
-              id="routine-feeling"
-              aria-describedby="routine-causality"
-              rows={4}
-              maxLength={500}
-              value={memo}
-              onChange={(event) => {
-                memoDirty.current = true;
-                setMemo(event.target.value);
-              }}
-              className="min-h-24 w-full rounded-xl border border-neutral-300 bg-surface p-3 text-sm"
-            />
-            <p className="text-xs text-neutral-600">
-              {memo.length}/500 · 작성만으로 저장되지 않아요. 빈 내용으로 저장하면 오늘 메모를
-              지워요.
-            </p>
-            <button
-              type="button"
-              disabled={disabled || memo === data.day.note}
-              onClick={() =>
-                void run(
-                  { type: "note", text: memo.trim(), date: data.today },
-                  "오늘 느낌 메모를 반영했어요.",
-                )
-              }
-              className="button-primary w-full"
-            >
-              {isMember ? "느낌 메모 계정에 저장" : "느낌 메모 체험에 반영"}
-            </button>
-            <p className="rounded-xl bg-surface-muted p-4 text-sm leading-relaxed">
-              {concernConsultation}
-            </p>
-            <h3 className="font-semibold">최근 느낌 메모 · 최대 7건</h3>
-            {!data.recentNotes.length ? (
-              <p className="text-sm text-neutral-600">아직 저장한 느낌 메모가 없어요.</p>
-            ) : (
-              <ul className="space-y-3">
-                {data.recentNotes.map((item) => (
-                  <li key={item.date} className="rounded-xl border border-neutral-200 p-4 text-sm">
-                    <time dateTime={item.date} className="font-medium">
-                      {item.date}
-                    </time>
-                    <p className="mt-2 whitespace-pre-wrap leading-relaxed">{item.note}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+              <section
+                aria-labelledby="routine-basics-heading"
+                className="space-y-2 rounded-2xl bg-surface-muted p-4 text-sm leading-relaxed"
+              >
+                <h2 id="routine-basics-heading" className="font-semibold">
+                  적은 단계로도 괜찮아요
+                </h2>
+                <p>
+                  {productRoles[1].note} {productRoles[2].use}
+                </p>
+                <p>
+                  일반적으로 세안 뒤 선택 제품·보습을 살펴보고, 낮에는 자외선 차단을 더해요. 실제
+                  제품 사용법을 우선하고, 같은 역할을 모두 겹칠 필요는 없어요.
+                </p>
+                <Link href="/catalog/products/guide" className="button-secondary w-full">
+                  제품 역할·사용 순서 알아보기
+                </Link>
+              </section>
+              <p className="text-sm font-medium">오늘 {data.today} · 한국 시간 기준</p>
+              {(["am", "pm"] as const).map((period) => {
+                const label = period === "am" ? "아침" : "저녁",
+                  duplicates = repeatedRoles(data.plan, period),
+                  used = period === "am" ? data.day.amUsed : data.day.pmUsed;
+                return (
+                  <section
+                    key={period}
+                    aria-labelledby={`routine-${period}-heading`}
+                    className="space-y-3"
+                  >
+                    <h2
+                      id={`routine-${period}-heading`}
+                      tabIndex={-1}
+                      className="text-lg font-semibold"
+                    >
+                      {label} 루틴
+                    </h2>
+                    {duplicates.length > 0 && (
+                      <p className="rounded-xl bg-primary-50 p-4 text-sm leading-relaxed">
+                        비슷한 역할이 여러 개예요: {duplicates.join(", ")}. 모두 쓸 필요는 없어요.
+                        사용 목적과 사용법을 살펴보고 필요한 것만 남겨도 괜찮아요. 이 안내는 위험
+                        여부를 판정한 것이 아니에요.
+                      </p>
+                    )}
+                    {!data.plan[period].length && (
+                      <p className="rounded-xl bg-surface-muted p-4 text-sm">
+                        아직 {label}에 배치한 제품이 없어요. 내 제품 목록에서 골라보세요.
+                      </p>
+                    )}
+                    <ol aria-label={`${label} 제품 사용 순서`} className="space-y-3">
+                      {data.plan[period].map((id, index) => {
+                        const product = data.plan.products.find((item) => item.id === id)!;
+                        return (
+                          <li
+                            key={id}
+                            id={`${period}-${id}`}
+                            tabIndex={-1}
+                            className="scroll-mt-24 space-y-3 rounded-2xl border border-neutral-200 p-4 text-sm"
+                          >
+                            <h3 className="font-semibold">
+                              {index + 1}. {product.name}
+                            </h3>
+                            <p className="text-xs text-neutral-600">{productKinds[product.kind]}</p>
+                            <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-neutral-200 p-3">
+                              <input
+                                type="checkbox"
+                                className="h-5 w-5 accent-primary-700"
+                                checked={used.includes(id)}
+                                onChange={(event) =>
+                                  void run(
+                                    {
+                                      type: "check",
+                                      id,
+                                      period,
+                                      checked: event.target.checked,
+                                      date: data.today,
+                                    },
+                                    `${product.name} 오늘 ${label} 사용 체크 변경`,
+                                  )
+                                }
+                              />
+                              오늘 {label} 사용했어요
+                            </label>
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                disabled={disabled || index === 0}
+                                aria-label={`${product.name} ${label} 순서 위로`}
+                                className="button-secondary flex-1"
+                                onClick={() =>
+                                  void run(
+                                    { type: "move", id, period, direction: "up" },
+                                    `${product.name} 순서를 위로 옮겼어요.`,
+                                    `${period}-${id}`,
+                                  )
+                                }
+                              >
+                                <ArrowUp aria-hidden="true" size={18} strokeWidth={1.75} />
+                                위로
+                              </button>
+                              <button
+                                type="button"
+                                disabled={disabled || index === data.plan[period].length - 1}
+                                aria-label={`${product.name} ${label} 순서 아래로`}
+                                className="button-secondary flex-1"
+                                onClick={() =>
+                                  void run(
+                                    { type: "move", id, period, direction: "down" },
+                                    `${product.name} 순서를 아래로 옮겼어요.`,
+                                    `${period}-${id}`,
+                                  )
+                                }
+                              >
+                                <ArrowDown aria-hidden="true" size={18} strokeWidth={1.75} />
+                                아래로
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              className="button-secondary w-full"
+                              onClick={() =>
+                                void run(
+                                  { type: "unplace", id, period },
+                                  `${label} 배치만 뺐어요. 내 제품 목록에는 남아 있어요.`,
+                                )
+                              }
+                            >
+                              {label} 루틴에서만 빼기
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </section>
+                );
+              })}
+              <section aria-labelledby="routine-feeling-heading" className="space-y-3">
+                <h2 id="routine-feeling-heading" className="text-lg font-semibold">
+                  오늘 사용 후 느낀 점
+                </h2>
+                <p id="routine-causality" className="text-sm leading-relaxed text-neutral-600">
+                  당김·번들거림·따가움과 사용 시점, 달라진 환경 등을 적어보세요. 함께 사용한
+                  제품·세안·환경 등 여러 요인이 있을 수 있어요. 특정 제품이 원인이라고 자동 판단하지
+                  않아요.
+                </p>
+                <label htmlFor="routine-feeling" className="block text-sm font-medium">
+                  느낌 메모 (선택 · 500자)
+                </label>
+                <textarea
+                  id="routine-feeling"
+                  aria-describedby="routine-causality"
+                  rows={4}
+                  maxLength={500}
+                  value={memo}
+                  onChange={(event) => {
+                    memoDirty.current = true;
+                    setMemo(event.target.value);
+                  }}
+                  className="min-h-24 w-full rounded-xl border border-neutral-300 bg-surface p-3 text-sm"
+                />
+                <p className="text-xs text-neutral-600">
+                  {memo.length}/500 · 작성만으로 저장되지 않아요. 빈 내용으로 저장하면 오늘 메모를
+                  지워요.
+                </p>
+                <button
+                  type="button"
+                  disabled={disabled || memo === data.day.note}
+                  onClick={() =>
+                    void run(
+                      { type: "note", text: memo.trim(), date: data.today },
+                      "오늘 느낌 메모를 반영했어요.",
+                    )
+                  }
+                  className="button-primary w-full"
+                >
+                  {isMember ? "느낌 메모 계정에 저장" : "느낌 메모 체험에 반영"}
+                </button>
+                <p className="rounded-xl bg-surface-muted p-4 text-sm leading-relaxed">
+                  {concernConsultation}
+                </p>
+                <h3 className="font-semibold">최근 느낌 메모 · 최대 7건</h3>
+                {!data.recentNotes.length ? (
+                  <p className="text-sm text-neutral-600">아직 저장한 느낌 메모가 없어요.</p>
+                ) : (
+                  <ul className="space-y-3">
+                    {data.recentNotes.map((item) => (
+                      <li
+                        key={item.date}
+                        className="rounded-xl border border-neutral-200 p-4 text-sm"
+                      >
+                        <time dateTime={item.date} className="font-medium">
+                          {item.date}
+                        </time>
+                        <p className="mt-2 whitespace-pre-wrap leading-relaxed">{item.note}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </>
+          )}
         </fieldset>
       )}
       <section

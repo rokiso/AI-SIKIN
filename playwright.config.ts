@@ -20,6 +20,7 @@ export default defineConfig({
         "ingredient-dictionary.spec.ts",
         "skin-concern-guide.spec.ts",
         "routine.spec.ts",
+        "cabinet.spec.ts",
         "product-comparison.spec.ts",
         "skin-shop.spec.ts",
         "procedures.spec.ts",
