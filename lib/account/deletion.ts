@@ -38,6 +38,7 @@ export async function deleteAccount(userId: string, sessionToken: string) {
       // Fail before irreversible image deletion if the routine migration is unavailable.
       const routineCounts = await Promise.all([
         tx.skincareRoutine.count({ where: { userId } }),
+        tx.consultationNote.count({ where: { userId } }),
         tx.skincareRoutineDay.count({ where: { userId } }),
       ]);
 

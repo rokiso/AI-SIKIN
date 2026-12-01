@@ -126,6 +126,9 @@ export default function SkinConcernGuidePage() {
           심하거나 계속 불편하다면
         </h2>
         <p>{concernConsultation}</p>
+        <Link href="/consultation" className="button-secondary w-full">
+          피부 상담 준비 노트 작성하기
+        </Link>
       </section>
       <nav
         aria-label="고민별 가이드 다음 단계"

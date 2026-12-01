@@ -1,0 +1,31 @@
+@media print {
+  body:has(#consultation-print) {
+    background: white;
+  }
+  body:has(#consultation-print) #app-shell {
+    max-width: none;
+    padding: 0;
+    min-height: 0;
+    box-shadow: none;
+  }
+  body:has(#consultation-print) #app-shell > :not(main),
+  body:has(#consultation-print) main > :not(#consultation-page),
+  #consultation-page > :not(#consultation-workspace),
+  #consultation-workspace > :not(#consultation-print) {
+    display: none !important;
+  }
+  body:has(#consultation-print) main {
+    padding: 0;
+  }
+  #consultation-print {
+    display: block !important;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+  #consultation-print pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: inherit;
+  }
+}

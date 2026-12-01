@@ -186,6 +186,16 @@ describe("authenticated account erasure", () => {
           },
         },
       });
+    for (const userId of [f.user.id, f.other.id])
+      await db.consultationNote.create({
+        data: {
+          userId,
+          content: {
+            fields: { onset: "", circumstances: "상담 관찰 기록", changes: "", questions: "질문" },
+            excerpts: [],
+          },
+        },
+      });
     expect((await (await GET()).json()).data).toEqual({ diagnostics: 1, snapshots: 1 });
     const res = await DELETE(request(body, undefined, { "x-user-id": f.other.id }));
     expect(res.status).toBe(200);
@@ -205,9 +215,11 @@ describe("authenticated account erasure", () => {
       await db.authSession.count({ where: { userId: f.user.id } }),
       await db.skincareRoutine.count({ where: { userId: f.user.id } }),
       await db.skincareRoutineDay.count({ where: { userId: f.user.id } }),
+      await db.consultationNote.count({ where: { userId: f.user.id } }),
     ])
       expect(count).toBe(0);
     expect(await db.skincareRoutineDay.count({ where: { userId: f.other.id } })).toBe(1);
+    expect(await db.consultationNote.count({ where: { userId: f.other.id } })).toBe(1);
     expect(await db.aiInferenceAuditLog.findUnique({ where: { id: logs[0] } })).toBeNull();
     expect(await db.affiliateClickLog.findUnique({ where: { id: clicks[0] } })).toBeNull();
     const audit = await captureAudit();

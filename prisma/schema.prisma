@@ -61,6 +61,7 @@ model User {
   snapshotMilestones SnapshotMilestoneReport[]
   consentHistory     UserConsentHistory[]
   skincareRoutine    SkincareRoutine?
+  consultationNote   ConsultationNote?
   createdAt          DateTime             @default(now()) @db.Timestamptz @map("created_at")
   updatedAt          DateTime             @updatedAt @db.Timestamptz @map("updated_at")
 
@@ -597,4 +598,14 @@ model AffiliateLinkHealthQuota {
   requestCount Int @map("request_count")
 
   @@map("affiliate_link_health_quota")
+}
+
+model ConsultationNote {
+  userId String @id @map("user_id")
+  content Json? @db.JsonB
+  revision Int @default(0)
+  updatedAt DateTime @updatedAt @db.Timestamptz @map("updated_at")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("consultation_notes")
 }
