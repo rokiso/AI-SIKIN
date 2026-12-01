@@ -107,7 +107,9 @@ for (const width of [320, 1280]) {
     await history.getByRole("button", { name: "다시 시도", exact: true }).click();
     await expect(history.getByRole("heading", { name: `${current}-02 피부 기록` })).toBeVisible();
     await expect(history.getByText("AI 측정값이 없는 기록입니다.", { exact: false })).toBeVisible();
-    await history.getByRole("button", { name: `${current}-01 기록 있음` }).click();
+    await history
+      .getByRole("button", { name: new RegExp(`^${current}-01(?: 오늘)? 기록 있음$`) })
+      .click();
     await expect(history.getByRole("heading", { name: `${current}-01 피부 기록` })).toBeVisible();
     await expect(history.getByRole("heading", { name: `${current}-01 피부 기록` })).toBeFocused();
     await expect(history.getByRole("listitem").filter({ hasText: "수분 낮음" })).toBeVisible();

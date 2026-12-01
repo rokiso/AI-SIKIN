@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { z } from "zod";
 test.use({ trace: "off" });
-test.describe.configure({ mode: "serial" });
+test.describe.configure({ mode: "serial", timeout: 60000 });
 const fixturePath = `/tmp/sikin-catalog-fixture-${randomUUID()}.json`;
 const fixtureSchema = z.object({
   token: z.string(),
@@ -48,6 +48,22 @@ test.beforeEach(async ({ context, baseURL }) => {
       sameSite: "Lax",
     },
   ]);
+  // Earlier suites can warm the deliberate 30s catalog cache before these
+  // synthetic products exist. Wait for this owner's actual fixture IDs.
+  await expect
+    .poll(
+      async () => {
+        const response = await context.request.get(
+          `/api/v1/catalog/products/recommendations?reportId=${fixture.reportId}`,
+        );
+        const body = await response.text();
+        return (
+          response.ok() && body.includes(fixture.primaryId) && body.includes(fixture.secondaryId)
+        );
+      },
+      { timeout: 35000, intervals: [1000, 2000, 3000] },
+    )
+    .toBe(true);
 });
 for (const width of [320, 1280])
   test(`reviewed real-data comparison keeps sources, details and safe purchase at ${width}px`, async ({

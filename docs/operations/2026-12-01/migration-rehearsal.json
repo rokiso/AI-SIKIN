@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "label": "16 -> 19, data preserved, schema matches Prisma and rerun is idempotent",
+      "passed": true
+    },
+    {
+      "label": "Changed baseline checksum blocks all changes",
+      "passed": true
+    },
+    {
+      "label": "Unresolved migration blocks all changes",
+      "passed": true
+    },
+    {
+      "label": "Untracked structure blocks all changes",
+      "passed": true
+    },
+    {
+      "label": "Late payload corruption rolls back earlier new tables and history",
+      "passed": true
+    },
+    {
+      "label": "Unexpected partial 17 migration history blocks changes",
+      "passed": true
+    },
+    {
+      "label": "Completed history with missing structure blocks rerun",
+      "passed": true
+    }
+  ],
+  "isolatedLocalOnly": true,
+  "productionModified": false
+}

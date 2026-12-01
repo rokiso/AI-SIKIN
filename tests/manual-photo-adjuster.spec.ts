@@ -1,8 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page, type Locator } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { jpeg } from "./fixtures/album-browser";
 import { mockFaceDetector } from "./fixtures/face-detector-browser";
 import { consentedPhotoActor } from "./fixtures/consent-browser";
+
+async function selectAlbumFile(page: Page, files: Parameters<Locator["setInputFiles"]>[0]) {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "앨범에서 사진 선택", exact: true }).click();
+  await (await chooser).setFiles(files);
+}
 
 test.beforeEach(async ({ page }) => {
   await consentedPhotoActor(page);
@@ -19,7 +25,7 @@ for (const width of [320, 1280]) {
       return route.abort();
     });
     await page.goto("/diagnostic");
-    await page.getByLabel("앨범 사진 파일").setInputFiles(await jpeg(page));
+    await selectAlbumFile(page, await jpeg(page));
     const canvas = page.getByLabel("보정할 사진", { exact: true });
     await expect(canvas).toBeVisible();
     const pixels = () =>
@@ -164,14 +170,16 @@ test("corrupt file recovers and upload retry reuses the corrected image then rel
       },
     });
   });
-  await page
-    .getByLabel("앨범 사진 파일")
-    .setInputFiles({ name: "broken.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(15000) });
+  await selectAlbumFile(page, {
+    name: "broken.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.alloc(15000),
+  });
   await expect(
     page.getByRole("alert").filter({ hasText: "이미지를 불러올 수 없습니다" }),
   ).toHaveText("이미지를 불러올 수 없습니다. 다른 사진을 선택해주세요.");
   expect(issues).toBe(0);
-  await page.getByLabel("앨범 사진 파일").setInputFiles(await jpeg(page));
+  await selectAlbumFile(page, await jpeg(page));
   await page.getByRole("slider", { name: "밝기 조절" }).fill("10");
   expect(issues).toBe(0);
   await page.getByRole("button", { name: "보정 완료 및 사진 확정", exact: true }).click();
@@ -226,9 +234,7 @@ for (const decoder of ["bitmap", "native-image"]) {
     ]);
     const buffer = Buffer.concat([bytes.subarray(0, 2), exif, bytes.subarray(2)]);
     expect(buffer.length).toBeGreaterThan(10240);
-    await page
-      .getByLabel("앨범 사진 파일")
-      .setInputFiles({ name: "oriented.jpg", mimeType: "image/jpeg", buffer });
+    await selectAlbumFile(page, { name: "oriented.jpg", mimeType: "image/jpeg", buffer });
     const canvas = page.getByLabel("보정할 사진", { exact: true });
     await expect(canvas).toBeVisible();
     await expect
