@@ -29,6 +29,7 @@ import {
 } from "@/lib/catalog/shop-demo";
 import { ProductIllustration } from "./ProductIllustration";
 import { ProductDetailDialog } from "./ProductDetailDialog";
+import { comparisonSelection } from "@/lib/catalog/comparison-types";
 const icons = [LayoutGrid, Droplets, FlaskConical, Layers3, Sun];
 const filters = [{ category: "ALL", categoryNameKo: "전체" }, ...categories];
 export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
@@ -39,6 +40,8 @@ export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
   const [query, setQuery] = useState("");
   const [ingredient, setIngredient] = useState("");
   const [sort, setSort] = useState("recommended");
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareMessage, setCompareMessage] = useState("");
   const [selected, setSelected] = useState<{ product: ProductView; secondary: boolean } | null>(
     null,
   );
@@ -97,6 +100,19 @@ export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
     setSort("recommended");
     setConcerns([]);
   }
+  const comparisonParams = new URLSearchParams(
+    demo ? { demo: "1", type: exampleType, skinType } : { reportId: catalog.reportId },
+  );
+  if (compareIds.length) comparisonParams.set("ids", compareIds.join(","));
+  function toggleComparison(id: string, category: string) {
+    const next = comparisonSelection(
+      compareIds,
+      { id, category },
+      products.map((entry) => ({ id: entry.product.id, category: entry.category })),
+    );
+    setCompareIds(next.ids);
+    setCompareMessage(next.message);
+  }
   return (
     <section className="space-y-6" aria-label="피부 타입 맞춤 쇼핑">
       <div className="space-y-3 rounded-2xl bg-primary-50 p-4">
@@ -122,6 +138,8 @@ export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
                 const value = event.target.value;
                 if (value !== "DRY" && value !== "OILY" && value !== "COMBINATION") return;
                 setSkinType(value);
+                setCompareIds([]);
+                setCompareMessage("예시 조건이 바뀌어 비교 선택을 비웠어요.");
                 setIngredient("");
                 if (value !== "COMBINATION")
                   setExampleType((old) => (value === "DRY" ? "D" : "O") + old.slice(1));
@@ -147,6 +165,8 @@ export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
               className="mt-2 min-h-12 w-full rounded-xl border border-primary-200 bg-surface p-3 text-sm text-neutral-900"
               onChange={(e) => {
                 setExampleType(e.target.value);
+                setCompareIds([]);
+                setCompareMessage("예시 조건이 바뀌어 비교 선택을 비웠어요.");
                 setSkinType(e.target.value[0] === "D" ? "DRY" : "OILY");
                 setIngredient("");
               }}
@@ -296,6 +316,64 @@ export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
         aria-labelledby={`shop-tab-${category}`}
         className="space-y-4"
       >
+        <section
+          aria-labelledby="comparison-selection-heading"
+          className="space-y-3 rounded-2xl border border-primary-200 bg-primary-50 p-4"
+        >
+          <h2 id="comparison-selection-heading" className="font-semibold text-primary-800">
+            화장품 비교 · {compareIds.length}/3개 선택
+          </h2>
+          <p className="text-xs leading-relaxed text-neutral-700">
+            같은 종류끼리 최대 3개 골라요. 정보가 없는 항목은 확인 필요로 표시하며, 가격이나
+            함량으로 순위를 정하지 않아요.
+          </p>
+          <p role="status" aria-atomic="true" className="text-sm leading-relaxed">
+            {compareMessage || "상품의 비교에 추가 버튼으로 골라보세요."}
+          </p>
+          {compareIds.length > 0 && (
+            <ul className="space-y-2">
+              {compareIds.map((id) => {
+                const entry = products.find((item) => item.product.id === id);
+                return (
+                  <li key={id} className="flex items-center gap-2 text-sm">
+                    <span className="min-w-0 flex-1">
+                      {entry?.product.productName ?? "선택한 상품"}
+                    </span>
+                    <button
+                      type="button"
+                      className="button-secondary shrink-0 px-3 text-xs"
+                      aria-label={`${entry?.product.productName ?? "상품"} 비교 선택 해제`}
+                      onClick={() => {
+                        setCompareIds((old) => old.filter((value) => value !== id));
+                        setCompareMessage("비교 선택을 해제했어요.");
+                      }}
+                    >
+                      빼기
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <Link
+            href={`/catalog/products/compare?${comparisonParams}`}
+            className="button-primary w-full"
+          >
+            선택 상품 비교 열기 ({compareIds.length})
+          </Link>
+          {compareIds.length > 0 && (
+            <button
+              type="button"
+              className="button-secondary w-full"
+              onClick={() => {
+                setCompareIds([]);
+                setCompareMessage("비교 선택을 모두 해제했어요.");
+              }}
+            >
+              비교 선택 모두 해제
+            </button>
+          )}
+        </section>
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-base font-semibold text-neutral-900">
             {category === "ALL"
@@ -373,6 +451,15 @@ export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
                   onClick={() => setSelected(entry)}
                 >
                   전성분 &amp; 맞춤 성분 분석
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={compareIds.includes(entry.product.id)}
+                  aria-label={`${entry.product.productName} ${compareIds.includes(entry.product.id) ? "비교에서 빼기" : "비교에 추가"}`}
+                  className="button-secondary min-h-12 w-full px-2 text-xs"
+                  onClick={() => toggleComparison(entry.product.id, entry.category)}
+                >
+                  {compareIds.includes(entry.product.id) ? "비교에서 빼기" : "비교에 추가"}
                 </button>
                 {!demo && entry.product.redirectPath && (
                   <a

@@ -91,6 +91,7 @@ describe("ingredient projection and caution rules", () => {
       status: "ACTIVE",
       healthCheckFailCount: 0,
       lastCheckedAt: null,
+      comparisonFacts: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     }));

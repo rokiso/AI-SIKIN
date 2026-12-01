@@ -1,5 +1,5 @@
 import "server-only";
-import { isIP } from "node:net";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getDatabaseUrl, getAffiliatePartnerConfiguration } from "@/lib/server-env";
@@ -8,26 +8,15 @@ import { categories } from "./types";
 import { safeAffiliateUrl } from "./affiliate-url";
 import { assertIngredientCopy, parseFullIngredients } from "./ingredient-rules";
 import { checkAffiliateSetup } from "./affiliate-setup";
+import { comparisonInputSchema, informationUrlSchema } from "./comparison-types";
+import { ingredientReview } from "./comparison-facts";
 const label = z
   .string()
   .trim()
   .min(1)
   .max(200)
   .refine((v) => !/[\x00-\x1f\x7f]/.test(v));
-const sourceUrl = z.url().refine((value) => {
-  if (!URL.canParse(value)) return false;
-  const u = new URL(value);
-  return (
-    u.protocol === "https:" &&
-    !u.username &&
-    !u.password &&
-    !u.port &&
-    !u.hash &&
-    !isIP(u.hostname) &&
-    /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.hostname) &&
-    !/\.(invalid|local|localhost)$/i.test(u.hostname)
-  );
-});
+const sourceUrl = informationUrlSchema;
 const manifestSchema = z
   .object({
     version: z.literal(1),
@@ -61,6 +50,7 @@ const manifestSchema = z
                 imageRightsConfirmed: z.literal(true),
               })
               .strict(),
+            comparison: comparisonInputSchema.optional(),
           })
           .strict(),
       )
@@ -139,6 +129,14 @@ export async function importInactiveAffiliateProducts(db: PrismaClient, input: u
     isPrimary: p.tier === "PRIMARY",
     affiliateBaseUrl: p.affiliateBaseUrl,
     thumbnailUrl: p.thumbnailUrl,
+    comparisonFacts: {
+      ...p.comparison,
+      ingredients: ingredientReview(p, {
+        label: "상품 등록 시 검토 자료",
+        url: p.review.sourceUrl,
+        checkedAt: p.review.checkedAt,
+      }),
+    },
   }));
   return db.$transaction(async (tx) => {
     // Serialize competing imports, including from separate local processes.
@@ -148,8 +146,10 @@ export async function importInactiveAffiliateProducts(db: PrismaClient, input: u
       const old = existing.find((p) => p.id === row.id);
       if (
         old &&
-        Object.entries(row).some(
-          ([key, value]) => JSON.stringify(old[key as keyof typeof old]) !== JSON.stringify(value),
+        Object.entries(row).some(([key, value]) =>
+          key === "comparisonFacts"
+            ? !isDeepStrictEqual(old.comparisonFacts, value)
+            : JSON.stringify(old[key as keyof typeof old]) !== JSON.stringify(value),
         )
       )
         throw new ProductManifestError("EXISTING_PRODUCT_CONFLICT");

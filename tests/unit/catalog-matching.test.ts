@@ -9,6 +9,7 @@ const products: Product[] = sampleCatalogProducts.map((p) => ({
   status: "ACTIVE",
   healthCheckFailCount: 0,
   lastCheckedAt: null,
+  comparisonFacts: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 }));

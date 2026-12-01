@@ -54,7 +54,7 @@ export async function authorizedReport(reportId: string, identity: VerifiedIdent
     throw new AuthError(404, "REPORT_NOT_FOUND", "본인의 진단 리포트를 찾을 수 없습니다.");
   return report;
 }
-function project(
+export function projectCatalogProduct(
   product: Product,
   reportId: string,
   tier: "PRIMARY" | "SECONDARY",
@@ -160,10 +160,15 @@ async function buildRecommendations(report: Awaited<ReturnType<typeof authorized
       category: m.category,
       categoryNameKo: m.categoryNameKo,
       primaryProduct: m.primary
-        ? project(m.primary.product, reportId, "PRIMARY", recommendationReason(m.primary.targets))
+        ? projectCatalogProduct(
+            m.primary.product,
+            reportId,
+            "PRIMARY",
+            recommendationReason(m.primary.targets),
+          )
         : null,
       secondaryProduct: m.secondary
-        ? project(
+        ? projectCatalogProduct(
             m.secondary.product,
             reportId,
             "SECONDARY",

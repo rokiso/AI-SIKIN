@@ -6,6 +6,7 @@ import { getPrisma } from "../../lib/prisma";
 import { getDatabaseUrl } from "../../lib/server-env";
 import { assertLocalDevelopmentDatabase } from "../../lib/database-development";
 import { sampleCatalogProducts } from "../../lib/catalog/sample-data";
+import { ingredientReview } from "../../lib/catalog/comparison-facts";
 const [action, statePath] = process.argv.slice(2);
 if (!/^\/tmp\/sikin-catalog-fixture-[a-f0-9-]+\.json$/.test(statePath ?? ""))
   throw new Error("Invalid fixture state path");
@@ -85,6 +86,34 @@ try {
         where: { id: { in: state.productIds } },
         data: { fullIngredients: "정제수, Panthenol, Alcohol Denat., 1,2-Hexanediol" },
       });
+      console.log("{}");
+    } else if (action === "comparison") {
+      const source = {
+        label: "로컬 비교 시험 자료",
+        url: "https://shop.example.com/test-only-information",
+        checkedAt: "2026-01-01T00:00:00Z",
+      };
+      for (const [index, id] of [state.productIds[0], state.productIds[4]].entries()) {
+        const product = await prisma.product.findUniqueOrThrow({ where: { id } });
+        await prisma.product.update({
+          where: { id },
+          data: {
+            comparisonFacts: {
+              ingredients: ingredientReview(product, source),
+              offer: {
+                priceKrw: index ? 24000 : 15000,
+                amount: index ? 150 : 100,
+                unit: "mL",
+                packageNote: "검증용 한 병 구성",
+                source,
+              },
+              ...(index
+                ? {}
+                : { texture: { description: "검토 자료의 묽은 액상 제형 표기", source } }),
+            },
+          },
+        });
+      }
       console.log("{}");
     } else if (action === "clicks") {
       const logs = await prisma.affiliateClickLog.findMany({

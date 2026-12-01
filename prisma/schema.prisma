@@ -326,6 +326,7 @@ model Product {
   status ProductStatus @default(ACTIVE)
   healthCheckFailCount Int @default(0) @map("health_check_fail_count")
   lastCheckedAt DateTime? @map("last_checked_at") @db.Timestamptz
+  comparisonFacts Json? @db.JsonB @map("comparison_facts")
   recommendations ProductRecommendation[]
   clickLogs AffiliateClickLog[]
 
