@@ -78,6 +78,20 @@ export default function SkincareGuidePage() {
           제품이 있다면 먼저 사용해 보세요.
         </p>
       </section>
+      <section
+        aria-labelledby="guide-sun-heading"
+        className="space-y-3 rounded-2xl border border-neutral-200 p-4"
+      >
+        <h2 id="guide-sun-heading" className="text-lg font-semibold">
+          자외선 차단 표시가 낯설다면
+        </h2>
+        <p className="text-sm leading-relaxed">
+          SPF·PA·내수성의 뜻과 제품 사용법, 모자·그늘을 함께 활용하는 방법을 알아봐요.
+        </p>
+        <Link href="/catalog/products/sun-protection" className="button-secondary w-full">
+          자외선 차단 가이드 보기
+        </Link>
+      </section>
       <RoutineGuide />
       <SeasonalMoistureGuide />
       <section

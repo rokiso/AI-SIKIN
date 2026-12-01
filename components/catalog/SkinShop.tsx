@@ -316,6 +316,11 @@ export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
         aria-labelledby={`shop-tab-${category}`}
         className="space-y-4"
       >
+        {category === "SUNSCREEN" && (
+          <Link href="/catalog/products/sun-protection" className="button-secondary w-full">
+            SPF·PA·사용법 · 자외선 차단 가이드
+          </Link>
+        )}
         <section
           aria-labelledby="comparison-selection-heading"
           className="space-y-3 rounded-2xl border border-primary-200 bg-primary-50 p-4"

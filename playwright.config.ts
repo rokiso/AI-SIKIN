@@ -17,6 +17,7 @@ export default defineConfig({
       testMatch: [
         "photo-test-mode.spec.ts",
         "skincare-guide.spec.ts",
+        "sun-protection-guide.spec.ts",
         "ingredient-dictionary.spec.ts",
         "skin-concern-guide.spec.ts",
         "routine.spec.ts",

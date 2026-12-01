@@ -52,6 +52,10 @@ for (const width of [320, 1280])
       await expect(tabs.nth(i)).toHaveAttribute("aria-selected", "true");
       await expect(page.locator("article")).toHaveCount(2);
       await expect(page.getByRole("link", { name: "구매처 확인" })).toHaveCount(2);
+      if (i === 4)
+        await expect(
+          page.getByRole("link", { name: "SPF·PA·사용법 · 자외선 차단 가이드", exact: true }),
+        ).toHaveAttribute("href", "/catalog/products/sun-protection");
       for (const link of await page.getByRole("link", { name: "구매처 확인" }).all()) {
         const box = await link.boundingBox();
         expect(box!.width).toBeGreaterThanOrEqual(44);
