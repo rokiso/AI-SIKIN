@@ -5,7 +5,6 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { SocialAuthModal } from "@/components/auth/SocialAuthModal";
 import { getKstDate } from "@/lib/dashboard/date";
 import { productRoles } from "@/lib/guide/skincare";
-import { concernConsultation } from "@/lib/guide/concerns";
 import {
   emptyRoutine,
   readTrial,
@@ -25,6 +24,8 @@ import {
 } from "@/lib/routine/types";
 import { ProductForm } from "./ProductForm";
 import { CabinetView } from "./CabinetView";
+import { NewProductStartView } from "./NewProductStartView";
+import { RoutineFeelings } from "./RoutineFeelings";
 import { cabinetStatuses, isProductInUse } from "@/lib/routine/cabinet";
 
 export function RoutineWorkspace({
@@ -32,7 +33,7 @@ export function RoutineWorkspace({
   view = "routine",
 }: {
   isMember: boolean;
-  view?: "routine" | "cabinet";
+  view?: "routine" | "cabinet" | "start";
 }) {
   const [data, setData] = useState<RoutineData | null>(null);
   const [trialPlan, setTrialPlan] = useState<RoutinePlan | null>(null);
@@ -55,7 +56,12 @@ export function RoutineWorkspace({
     function revealSection() {
       const hash = window.location.hash.slice(1);
       if (
-        !["routine-products-heading", "routine-am-heading", "routine-pm-heading"].includes(hash) ||
+        ![
+          "routine-products-heading",
+          "routine-am-heading",
+          "routine-pm-heading",
+          "routine-feeling-heading",
+        ].includes(hash) ||
         revealedHash.current === hash
       )
         return;
@@ -339,8 +345,13 @@ export function RoutineWorkspace({
           ) : null}
           {view === "cabinet" ? (
             <CabinetView data={data} busy={disabled} run={run} />
+          ) : view === "start" ? (
+            <NewProductStartView data={data} busy={loading || pending} run={run} />
           ) : (
             <>
+              <Link href="/routine/start" className="button-secondary w-full">
+                새 화장품 시작하기
+              </Link>
               <Link href="/routine/cabinet" className="button-secondary w-full">
                 내 화장품 보관함 · 개봉·기한·사용 상태
               </Link>
@@ -596,70 +607,26 @@ export function RoutineWorkspace({
                   </section>
                 );
               })}
-              <section aria-labelledby="routine-feeling-heading" className="space-y-3">
-                <h2 id="routine-feeling-heading" className="text-lg font-semibold">
-                  오늘 사용 후 느낀 점
-                </h2>
-                <p id="routine-causality" className="text-sm leading-relaxed text-neutral-600">
-                  당김·번들거림·따가움과 사용 시점, 달라진 환경 등을 적어보세요. 함께 사용한
-                  제품·세안·환경 등 여러 요인이 있을 수 있어요. 특정 제품이 원인이라고 자동 판단하지
-                  않아요.
-                </p>
-                <label htmlFor="routine-feeling" className="block text-sm font-medium">
-                  느낌 메모 (선택 · 500자)
-                </label>
-                <textarea
-                  id="routine-feeling"
-                  aria-describedby="routine-causality"
-                  rows={4}
-                  maxLength={500}
-                  value={memo}
-                  onChange={(event) => {
-                    memoDirty.current = true;
-                    setMemo(event.target.value);
-                  }}
-                  className="min-h-24 w-full rounded-xl border border-neutral-300 bg-surface p-3 text-sm"
-                />
-                <p className="text-xs text-neutral-600">
-                  {memo.length}/500 · 작성만으로 저장되지 않아요. 빈 내용으로 저장하면 오늘 메모를
-                  지워요.
-                </p>
-                <button
-                  type="button"
-                  disabled={disabled || memo === data.day.note}
-                  onClick={() =>
-                    void run(
-                      { type: "note", text: memo.trim(), date: data.today },
-                      "오늘 느낌 메모를 반영했어요.",
-                    )
-                  }
-                  className="button-primary w-full"
-                >
-                  {isMember ? "느낌 메모 계정에 저장" : "느낌 메모 체험에 반영"}
-                </button>
-                <p className="rounded-xl bg-surface-muted p-4 text-sm leading-relaxed">
-                  {concernConsultation}
-                </p>
-                <h3 className="font-semibold">최근 느낌 메모 · 최대 7건</h3>
-                {!data.recentNotes.length ? (
-                  <p className="text-sm text-neutral-600">아직 저장한 느낌 메모가 없어요.</p>
-                ) : (
-                  <ul className="space-y-3">
-                    {data.recentNotes.map((item) => (
-                      <li
-                        key={item.date}
-                        className="rounded-xl border border-neutral-200 p-4 text-sm"
-                      >
-                        <time dateTime={item.date} className="font-medium">
-                          {item.date}
-                        </time>
-                        <p className="mt-2 whitespace-pre-wrap leading-relaxed">{item.note}</p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
             </>
+          )}
+          {view !== "cabinet" && (
+            <RoutineFeelings
+              memo={memo}
+              savedNote={data.day.note}
+              recentNotes={data.recentNotes}
+              isMember={isMember}
+              disabled={disabled}
+              change={(value) => {
+                memoDirty.current = true;
+                setMemo(value);
+              }}
+              save={() =>
+                void run(
+                  { type: "note", text: memo.trim(), date: data.today },
+                  "오늘 느낌 메모를 반영했어요.",
+                )
+              }
+            />
           )}
         </fieldset>
       )}

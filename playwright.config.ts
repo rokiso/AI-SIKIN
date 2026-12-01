@@ -21,6 +21,7 @@ export default defineConfig({
         "skin-concern-guide.spec.ts",
         "routine.spec.ts",
         "cabinet.spec.ts",
+        "new-product-start.spec.ts",
         "consultation.spec.ts",
         "product-comparison.spec.ts",
         "skin-shop.spec.ts",

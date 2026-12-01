@@ -43,6 +43,9 @@ export function CabinetView({
         </summary>
         <p className="mt-3">{cabinetSafetyNotice}</p>
       </details>
+      <Link href="/routine/start" className="button-secondary w-full">
+        새 화장품 시작하기
+      </Link>
       <section aria-labelledby="cabinet-list-heading" className="space-y-4">
         <h2 id="cabinet-list-heading" className="text-lg font-semibold">
           루틴과 함께 쓰는 내 제품{" "}
