@@ -92,6 +92,9 @@ export default function SkincareGuidePage() {
           자외선 차단 가이드 보기
         </Link>
       </section>
+      <Link href="/catalog/products/cleansing" className="button-secondary w-full">
+        세안·클렌징 가이드 보기
+      </Link>
       <RoutineGuide />
       <SeasonalMoistureGuide />
       <section

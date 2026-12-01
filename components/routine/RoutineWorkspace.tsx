@@ -26,6 +26,7 @@ import { ProductForm } from "./ProductForm";
 import { CabinetView } from "./CabinetView";
 import { NewProductStartView } from "./NewProductStartView";
 import { RoutineFeelings } from "./RoutineFeelings";
+import { OwnedCleanserList } from "./OwnedCleanserList";
 import { cabinetStatuses, isProductInUse } from "@/lib/routine/cabinet";
 
 export function RoutineWorkspace({
@@ -61,6 +62,7 @@ export function RoutineWorkspace({
           "routine-am-heading",
           "routine-pm-heading",
           "routine-feeling-heading",
+          "routine-cleansers-heading",
         ].includes(hash) ||
         revealedHash.current === hash
       )
@@ -472,6 +474,7 @@ export function RoutineWorkspace({
                   ))}
                 </ul>
               </section>
+              <OwnedCleanserList products={data.plan.products} />
               <section
                 aria-labelledby="routine-basics-heading"
                 className="space-y-2 rounded-2xl bg-surface-muted p-4 text-sm leading-relaxed"
