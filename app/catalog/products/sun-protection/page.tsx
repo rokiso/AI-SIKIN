@@ -231,6 +231,9 @@ export default function SunProtectionPage() {
         </ul>
       </section>
       <nav aria-label="자외선 차단 가이드 다음 단계" className="grid gap-3">
+        <Link href="/catalog/products/factcheck" className="button-secondary w-full">
+          스킨케어 정보 팩트체크
+        </Link>
         <Link href="/catalog/products" className="button-secondary w-full">
           화장품 목록으로 돌아가기
         </Link>

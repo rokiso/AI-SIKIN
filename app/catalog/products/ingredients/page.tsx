@@ -20,6 +20,9 @@ export default function IngredientDictionaryPage() {
       />
       <IngredientDictionary />
       <nav aria-label="성분 사전 다음 단계" className="space-y-3 border-t border-neutral-200 pt-6">
+        <Link href="/catalog/products/factcheck" className="button-secondary w-full">
+          스킨케어 정보 팩트체크
+        </Link>
         <Link href="/catalog/products/guide" className="button-secondary w-full">
           스킨케어 입문 가이드
         </Link>

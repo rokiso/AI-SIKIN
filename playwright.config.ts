@@ -19,6 +19,7 @@ export default defineConfig({
         "skincare-guide.spec.ts",
         "sun-protection-guide.spec.ts",
         "cleansing-guide.spec.ts",
+        "skincare-factcheck.spec.ts",
         "ingredient-dictionary.spec.ts",
         "skin-concern-guide.spec.ts",
         "routine.spec.ts",

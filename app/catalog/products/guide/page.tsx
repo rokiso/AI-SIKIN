@@ -96,6 +96,9 @@ export default function SkincareGuidePage() {
         세안·클렌징 가이드 보기
       </Link>
       <RoutineGuide />
+      <Link href="/catalog/products/factcheck" className="button-secondary w-full">
+        스킨케어 정보 팩트체크
+      </Link>
       <SeasonalMoistureGuide />
       <section
         aria-labelledby="guide-concerns-heading"
