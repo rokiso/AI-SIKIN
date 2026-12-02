@@ -149,6 +149,33 @@ afterAll(async () => {
   await db.$disconnect();
 });
 describe("local diagnostic orchestrator and protected report API", () => {
+  it("withholds medical claims from a legacy report response without exposing its original text in logs", async () => {
+    const session = await createSession();
+    const row = await db.diagnosticReport.create({
+      data: {
+        sessionId: session.id,
+        baumannType: "DRNT",
+        oilinessScore: 33,
+        sensitivityScore: 33,
+        pigmentationScore: 33,
+        elasticityScore: 33,
+        summaryText: "개인 관찰 원문: 완치 효과",
+        recommendedIngredients: ["판테놀", "치료"],
+        cautionIngredients: ["향료"],
+        aiAuditMetadata: {},
+      },
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const response = await get(row.id);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.data.summary).not.toContain("완치");
+    expect(body.data.recommendedIngredients).toEqual(["판테놀"]);
+    const log = JSON.stringify(warn.mock.calls);
+    expect(log).toContain("diagnostic.report");
+    expect(log).not.toContain("개인 관찰 원문");
+    expect(log).not.toContain(row.id);
+  });
   it("recomputes immutable answers, atomically saves one report and replays the same projection", async () => {
     const session = await createSession();
     const first = await analyze(session.id);

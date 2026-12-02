@@ -35,7 +35,7 @@ export default async function ResultPage({ params }: { params: Promise<{ reportI
         <Link href="/diagnostic" className="button-primary w-full">
           문진 시작하기
         </Link>
-        <MedicalDisclaimerNotice compact />
+        <MedicalDisclaimerNotice compact variant="all" />
       </div>
     );
   return (
@@ -47,7 +47,7 @@ export default async function ResultPage({ params }: { params: Promise<{ reportI
           <ProductRecommendationsLoader reportId={state.report.reportId} />
         </section>
       )}
-      <MedicalDisclaimerNotice compact />
+      <MedicalDisclaimerNotice compact variant="all" />
     </div>
   );
 }

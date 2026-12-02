@@ -19,6 +19,7 @@ import {
   getLatestCatalogReportId,
   invalidateProductCache,
   recordAffiliateRedirect,
+  projectCatalogProduct,
 } from "../../lib/catalog/curationService";
 import { checkProductLinks } from "../../lib/catalog/affiliate-health-batch";
 import type { LinkProbe } from "../../lib/catalog/linkHealthChecker";
@@ -118,6 +119,34 @@ const redirectRequest = (productId: string, reportId?: string) =>
     { headers: { "user-agent": "catalog-test" } },
   );
 describe("catalog APIs against local PostgreSQL", () => {
+  it("withholds stored promotional claims before returning product data and audits only pattern codes", async () => {
+    const f = await fixture();
+    const unsafe = await prisma.product.update({
+      where: { id: f.catalog[0].id },
+      data: { productName: "완치 크림", keyIngredients: ["판테놀", "질병 예방"] },
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const projected = projectCatalogProduct(
+      unsafe,
+      f.reportId,
+      "PRIMARY",
+      "개인 정보가 있는 원문: 치료 효과",
+    );
+    expect(projected.id).toBe(unsafe.id);
+    expect(projected.productName).not.toContain("완치");
+    expect(projected.recommendationReason).not.toContain("치료");
+    expect(projected.keyIngredients).toEqual(["판테놀"]);
+    const response = await recommendations(recRequest(f.reportId));
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).not.toMatch(/완치 크림|질병 예방/);
+    const logged = JSON.stringify(warn.mock.calls);
+    expect(logged).toContain("catalog.product");
+    expect(logged).toContain("correlationId");
+    expect(logged).not.toContain("개인 정보가 있는 원문");
+    expect(logged).not.toContain(f.reportId);
+    expect(logged).not.toContain(f.token);
+  });
   it("blocks live catalog APIs by default without authorizing or reading new tables", async () => {
     vi.stubEnv("CATALOG_LIVE_ENABLED", "");
     const response = await recommendations(recRequest(randomUUID()));

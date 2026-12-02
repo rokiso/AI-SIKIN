@@ -150,7 +150,7 @@ export default function SkincareGuidePage() {
         일반적인 관리 원리를 안내하는 학습용 가이드예요. 피부 질환의 진단이나 개인별 치료 방법을
         제공하지 않아요.
       </p>
-      <MedicalDisclaimerNotice compact />
+      <MedicalDisclaimerNotice compact variant="cosmetic" />
     </div>
   );
 }

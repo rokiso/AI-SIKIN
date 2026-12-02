@@ -1,5 +1,6 @@
 import { Package, ExternalLink } from "lucide-react";
 import type { ProductView } from "@/lib/catalog/types";
+import { sanitizeProductCopy } from "@/lib/catalog/cosmetic-copy";
 export function ProductCard({
   product,
   secondary = false,
@@ -7,6 +8,7 @@ export function ProductCard({
   product: ProductView;
   secondary?: boolean;
 }) {
+  product = sanitizeProductCopy(product);
   return (
     <article className="space-y-4 rounded-2xl border border-neutral-200 bg-surface p-5">
       <div className="flex gap-4">

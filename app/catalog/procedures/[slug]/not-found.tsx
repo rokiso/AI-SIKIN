@@ -11,7 +11,7 @@ export default function NotFound() {
       <Link href="/catalog/procedures" className="button-primary w-full">
         시술 목록으로 돌아가기
       </Link>
-      <MedicalDisclaimerNotice compact />
+      <MedicalDisclaimerNotice compact variant="procedure" />
     </div>
   );
 }

@@ -157,7 +157,7 @@ for (const width of [320, 1280]) {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "무료 AI 피부 진단 시작하기", exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
-    for (const [index, label] of ["내 스킨케어 루틴", "피부 고민별 관리 가이드", "스킨케어가 처음이라면", "맞춤 화장품 둘러보기"].entries()) {
+    for (const [index, label] of ["자외선 차단 가이드", "내 스킨케어 루틴", "피부 고민별 관리 가이드", "스킨케어가 처음이라면", "맞춤 화장품 둘러보기", "비급여 시술 정보 가이드", "피부 기록 캘린더"].entries()) {
       const nextLink = page.getByRole("navigation", { name: "맞춤 관리 바로가기" }).getByRole("link", { name: new RegExp(label) });
       await expect(nextLink).toBeFocused();
       await expect.poll(() => nextLink.evaluate((link) => {

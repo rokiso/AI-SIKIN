@@ -7,6 +7,7 @@ import { SnapshotImage } from "@/components/snapshot/SnapshotTimelineView";
 import { SkinSummaryCard } from "@/components/dashboard/SkinSummaryCard";
 import { MedicalDisclaimerNotice } from "@/components/layout/MedicalDisclaimerNotice";
 import { SocialAuthModal } from "@/components/auth/SocialAuthModal";
+import { sanitizeCosmeticCopy } from "@/lib/shared/cosmeticComplianceFilter";
 const dateTime = (value: string) =>
   new Intl.DateTimeFormat("ko-KR", {
     timeZone: "Asia/Seoul",
@@ -276,7 +277,8 @@ export function MyHistory() {
                               {report.baumannNameKo}
                             </span>
                             <span className="block text-sm leading-relaxed text-neutral-700">
-                              {report.summary || "저장된 피부 분석 결과를 확인해 보세요."}
+                              {sanitizeCosmeticCopy(report.summary).sanitizedText ||
+                                "저장된 피부 분석 결과를 확인해 보세요."}
                             </span>
                             <span className="grid grid-cols-2 gap-3">
                               {(

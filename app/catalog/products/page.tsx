@@ -64,7 +64,7 @@ export default async function ProductsPage({
         <SkinShop />
       )}
       <p className="text-xs leading-relaxed text-neutral-600">{cosmeticDisclaimer}</p>
-      <MedicalDisclaimerNotice compact />
+      <MedicalDisclaimerNotice compact variant="cosmetic" />
     </div>
   );
 }

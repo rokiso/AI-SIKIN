@@ -2,6 +2,7 @@ import { isPhotoTestMode } from "@/lib/photo-test-mode";
 import "server-only";
 
 import { getPrisma } from "@/lib/prisma";
+import { auditedCosmeticCopy } from "@/lib/shared/cosmeticComplianceAudit";
 import { resolveRequestIdentity } from "@/lib/session/identity";
 import type { SessionCookieValues } from "@/lib/session/identity-types";
 import { getKstDate, getKstRecordDate } from "./date";
@@ -92,11 +93,14 @@ export async function getDashboardSummary(
         snapshotId: snapshot.id,
         recordDate,
         feedbackComment: snapshot.feedbackComment,
-        conditions: isPhotoTestMode() || snapshot.feedbackSource === "GENERAL_GUIDANCE" ? null : {
-          hydrationLevel: snapshot.hydrationLevel,
-          soothingLevel: snapshot.soothingLevel,
-          sebumLevel: snapshot.sebumLevel,
-        },
+        conditions:
+          isPhotoTestMode() || snapshot.feedbackSource === "GENERAL_GUIDANCE"
+            ? null
+            : {
+                hydrationLevel: snapshot.hydrationLevel,
+                soothingLevel: snapshot.soothingLevel,
+                sebumLevel: snapshot.sebumLevel,
+              },
       }
     : emptySnapshot;
   const report = diagnosticSession?.report;
@@ -111,7 +115,7 @@ export async function getDashboardSummary(
       baumannType,
       baumannNameKo: describeBaumannType(baumannType),
       diagnosedAt: report.createdAt.toISOString(),
-      summary: report.summaryText,
+      summary: auditedCosmeticCopy(report.summaryText, "diagnostic.report"),
       recommendedIngredients: report.recommendedIngredients,
       cautionIngredients: report.cautionIngredients,
       axisScores: {

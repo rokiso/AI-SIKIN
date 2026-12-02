@@ -30,7 +30,7 @@ export default function IngredientDictionaryPage() {
           화장품 둘러보기
         </Link>
       </nav>
-      <MedicalDisclaimerNotice compact />
+      <MedicalDisclaimerNotice compact variant="cosmetic" />
     </div>
   );
 }

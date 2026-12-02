@@ -5,7 +5,7 @@ export default function Error({ reset }: { reset: () => void }) {
   return (
     <div className="space-y-5 break-keep">
       <ProcedureSafetyUnavailable onRetry={reset} />
-      <MedicalDisclaimerNotice compact />
+      <MedicalDisclaimerNotice compact variant="procedure" />
     </div>
   );
 }

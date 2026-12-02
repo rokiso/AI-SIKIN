@@ -67,7 +67,7 @@ export default async function ComparePage({
     <div className="space-y-6 break-keep">
       {heading}
       <ProductComparison data={data} />
-      <MedicalDisclaimerNotice compact />
+      <MedicalDisclaimerNotice compact variant="cosmetic" />
     </div>
   );
 }

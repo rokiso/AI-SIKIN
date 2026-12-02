@@ -219,7 +219,7 @@ export default function CleansingPage() {
           피부 고민별 관리 가이드
         </Link>
       </nav>
-      <MedicalDisclaimerNotice compact />
+      <MedicalDisclaimerNotice compact variant="cosmetic" />
     </div>
   );
 }

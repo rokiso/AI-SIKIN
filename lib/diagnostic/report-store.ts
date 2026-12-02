@@ -8,6 +8,7 @@ import type { UploadOwner } from "./upload-session";
 import { describeBaumannType } from "./baumannMapping";
 import { baumannTypeSchema } from "@/lib/dashboard/types";
 import { reportSchema } from "./report-types";
+import { auditedCosmeticCopy } from "@/lib/shared/cosmeticComplianceAudit";
 
 export function ownerWhere(owner: UploadOwner) {
   return owner.kind === "member"
@@ -78,8 +79,10 @@ export function projectReport(row: StoredReport) {
       elasticity: row.elasticityScore,
     },
     overallScore: null,
-    summary: row.summaryText,
-    recommendedIngredients: row.recommendedIngredients,
+    summary: auditedCosmeticCopy(row.summaryText, "diagnostic.report"),
+    recommendedIngredients: row.recommendedIngredients.filter(
+      (name) => auditedCosmeticCopy(name, "diagnostic.report") === name,
+    ),
     cautionIngredients: row.cautionIngredients,
     source: metadata.success ? metadata.data.source : "LEGACY",
     isFallback: row.isFallback || (metadata.data?.isFallback ?? false),

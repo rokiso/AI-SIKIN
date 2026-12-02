@@ -3,6 +3,7 @@ import { ingredientNotes } from "@/lib/diagnostic/baumannMapping";
 import { SocialAuthModal } from "@/components/auth/SocialAuthModal";
 import type { DiagnosticReportView } from "@/lib/diagnostic/report-types";
 import { SkinRadarChart } from "./SkinRadarChart";
+import { sanitizeCosmeticCopy } from "@/lib/shared/cosmeticComplianceFilter";
 export function DiagnosticReportCard({
   report,
   isMember,
@@ -10,6 +11,9 @@ export function DiagnosticReportCard({
   report: DiagnosticReportView;
   isMember: boolean;
 }) {
+  const recommendedIngredients = report.recommendedIngredients.filter(
+    (name) => sanitizeCosmeticCopy(name).sanitizedText === name,
+  );
   return (
     <article className="space-y-6 break-keep [overflow-wrap:anywhere]">
       <header className="space-y-3">
@@ -51,7 +55,9 @@ export function DiagnosticReportCard({
         <h2 id="report-summary" className="text-lg font-semibold">
           관리 방향
         </h2>
-        <p className="text-sm leading-relaxed text-neutral-700">{report.summary}</p>
+        <p className="text-sm leading-relaxed text-neutral-700">
+          {sanitizeCosmeticCopy(report.summary).sanitizedText}
+        </p>
       </section>
       <section aria-labelledby="report-ingredients" className="space-y-4">
         <h2 id="report-ingredients" className="text-lg font-semibold">
@@ -63,7 +69,7 @@ export function DiagnosticReportCard({
             보습과 일상 관리에 참고하세요. 농도와 제형에 따라 반응은 달라질 수 있어요.
           </p>
           <ul className="mt-3 space-y-3">
-            {report.recommendedIngredients.map((name) => (
+            {recommendedIngredients.map((name) => (
               <li
                 key={name}
                 className="rounded-lg bg-primary-50 px-3 py-2 text-sm text-primary-800"
@@ -76,7 +82,7 @@ export function DiagnosticReportCard({
               </li>
             ))}
           </ul>
-          {!report.recommendedIngredients.length && (
+          {!recommendedIngredients.length && (
             <p className="mt-3 text-sm">
               별도로 제안된 성분이 없습니다. 보습과 자외선 차단부터 살펴보세요.
             </p>

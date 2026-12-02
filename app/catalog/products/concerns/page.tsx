@@ -144,7 +144,7 @@ export default function SkinConcernGuidePage() {
           홈으로 돌아가기
         </Link>
       </nav>
-      <MedicalDisclaimerNotice compact />
+      <MedicalDisclaimerNotice compact variant="cosmetic" />
     </div>
   );
 }

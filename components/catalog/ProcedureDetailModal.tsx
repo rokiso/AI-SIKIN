@@ -66,7 +66,7 @@ export function ProcedureDetailModal({ id, close }: { id: string; close: () => v
           <X aria-hidden="true" size={22} strokeWidth={1.75} />
         </button>
       </div>
-      <MedicalDisclaimerNotice compact />
+      <MedicalDisclaimerNotice compact variant="procedure" />
       <p className="text-xs leading-relaxed text-neutral-600">{procedureDisclaimer}</p>
       {failed ? (
         <div role="alert" className="space-y-3">

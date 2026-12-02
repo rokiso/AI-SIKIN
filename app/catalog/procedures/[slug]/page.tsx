@@ -30,7 +30,7 @@ export default async function ProcedureSafetyPage({
     return (
       <div className="space-y-6 break-keep">
         <ProcedureSafetyUnavailable message="시술 상세 안내를 준비하고 있습니다. 시술 목록의 기본 안내를 이용해 주세요." />
-        <MedicalDisclaimerNotice compact />
+        <MedicalDisclaimerNotice compact variant="procedure" />
       </div>
     );
   let data: ProcedureSafetyView | null = null;
@@ -47,14 +47,14 @@ export default async function ProcedureSafetyPage({
     return (
       <div className="space-y-6 break-keep">
         <ProcedureSafetyUnavailable message={message} />
-        <MedicalDisclaimerNotice compact />
+        <MedicalDisclaimerNotice compact variant="procedure" />
       </div>
     );
   if (data.readiness === "PREPARING")
     return (
       <div className="space-y-6 break-keep">
         <ProcedureSafetyUnavailable empty />
-        <MedicalDisclaimerNotice compact />
+        <MedicalDisclaimerNotice compact variant="procedure" />
       </div>
     );
   return (
@@ -97,7 +97,7 @@ export default async function ProcedureSafetyPage({
       <ProcedureSafetyCard data={data} />
       <DefenseQuestionList data={data} />
       <p className="text-xs leading-relaxed text-neutral-600">{data.disclaimerText}</p>
-      <MedicalDisclaimerNotice compact />
+      <MedicalDisclaimerNotice compact variant="procedure" />
     </div>
   );
 }

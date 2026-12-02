@@ -8,6 +8,8 @@ import { cosmeticDisclaimer, type ProductRecommendationResponse, type ProductVie
 import { matchProducts, recommendationReason, safeIngredientLabels } from "./matching";
 import { isAffiliateUrlAllowed, trackedAffiliateUrl } from "./affiliate-url";
 import { getIngredientRules } from "./ingredient-repository";
+import { sanitizeProductCopy } from "./cosmetic-copy";
+import { auditedCosmeticCopy } from "@/lib/shared/cosmeticComplianceAudit";
 
 let cached: { products: Product[]; expires: number } | null = null;
 let loading: Promise<Product[]> | null = null;
@@ -60,24 +62,28 @@ export function projectCatalogProduct(
   tier: "PRIMARY" | "SECONDARY",
   reason: string,
 ): ProductView {
-  return {
-    id: product.id,
-    brandName: product.brandName,
-    productName: product.productName,
-    thumbnailUrl:
-      product.thumbnailUrl && /^\/catalog-assets\/[a-zA-Z0-9/_-]+\.webp$/.test(product.thumbnailUrl)
-        ? product.thumbnailUrl
-        : null,
-    keyIngredients: safeIngredientLabels(product.keyIngredients),
-    recommendationReason: reason,
-    status: product.isActive ? product.status : "UNAVAILABLE",
-    redirectPath:
-      product.isActive &&
-      product.status === "ACTIVE" &&
-      isAffiliateUrlAllowed(product.affiliateBaseUrl)
-        ? `/api/v1/catalog/redirect?${new URLSearchParams({ productId: product.id, reportId, tier })}`
-        : null,
-  };
+  return sanitizeProductCopy(
+    {
+      id: product.id,
+      brandName: product.brandName,
+      productName: product.productName,
+      thumbnailUrl:
+        product.thumbnailUrl &&
+        /^\/catalog-assets\/[a-zA-Z0-9/_-]+\.webp$/.test(product.thumbnailUrl)
+          ? product.thumbnailUrl
+          : null,
+      keyIngredients: safeIngredientLabels(product.keyIngredients),
+      recommendationReason: reason,
+      status: product.isActive ? product.status : "UNAVAILABLE",
+      redirectPath:
+        product.isActive &&
+        product.status === "ACTIVE" &&
+        isAffiliateUrlAllowed(product.affiliateBaseUrl)
+          ? `/api/v1/catalog/redirect?${new URLSearchParams({ productId: product.id, reportId, tier })}`
+          : null,
+    },
+    (text) => auditedCosmeticCopy(text, "catalog.product"),
+  );
 }
 type RecommendationMapping = Pick<
   ProductRecommendation,

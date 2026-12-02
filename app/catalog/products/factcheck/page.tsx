@@ -157,7 +157,7 @@ export default function FactcheckPage() {
           자외선 차단 가이드
         </Link>
       </nav>
-      <MedicalDisclaimerNotice compact />
+      <MedicalDisclaimerNotice compact variant="cosmetic" />
     </div>
   );
 }

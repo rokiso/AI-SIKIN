@@ -28,7 +28,7 @@ export default function ProceduresPage() {
         title="충분히 알아보고 결정해요"
         description="시술의 작용 원리와 주의사항을 알아보고, 상담에서 확인할 질문을 준비해요."
       />
-      <MedicalDisclaimerNotice compact />
+      <MedicalDisclaimerNotice compact variant="procedure" />
       <p className="mt-3 text-xs leading-relaxed text-neutral-600">{procedureDisclaimer}</p>
       <Suspense fallback={<ProcedureSkeletons />}>
         <Catalog />

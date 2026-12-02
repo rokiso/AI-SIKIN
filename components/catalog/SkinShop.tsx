@@ -30,6 +30,7 @@ import {
 import { ProductIllustration } from "./ProductIllustration";
 import { ProductDetailDialog } from "./ProductDetailDialog";
 import { comparisonSelection } from "@/lib/catalog/comparison-types";
+import { sanitizeProductCopy } from "@/lib/catalog/cosmetic-copy";
 const icons = [LayoutGrid, Droplets, FlaskConical, Layers3, Sun];
 const filters = [{ category: "ALL", categoryNameKo: "전체" }, ...categories];
 export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
@@ -51,7 +52,7 @@ export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
     ...(c.primaryProduct
       ? [
           {
-            product: c.primaryProduct,
+            product: sanitizeProductCopy(c.primaryProduct),
             category: c.category,
             label: c.categoryNameKo,
             secondary: false,
@@ -62,7 +63,7 @@ export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
     ...(c.secondaryProduct
       ? [
           {
-            product: c.secondaryProduct,
+            product: sanitizeProductCopy(c.secondaryProduct),
             category: c.category,
             label: c.categoryNameKo,
             secondary: true,

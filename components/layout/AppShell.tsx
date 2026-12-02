@@ -40,7 +40,17 @@ function ShellContents({
         <SystemReadiness />
         {children}
       </main>
-      <MedicalDisclaimerNotice />
+      <MedicalDisclaimerNotice
+        variant={
+          pathname.startsWith("/catalog/procedures")
+            ? "procedure"
+            : pathname.startsWith("/catalog/products")
+              ? "cosmetic"
+              : pathname.startsWith("/diagnostic/result/")
+                ? "all"
+                : "diagnostic"
+        }
+      />
       {!fullscreen && <BottomTabBar navigationDisabled={busy} />}
     </div>
   );

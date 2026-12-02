@@ -19,7 +19,7 @@ export default function Loading() {
           상담 질문지 복사하기
         </button>
       </div>
-      <MedicalDisclaimerNotice compact />
+      <MedicalDisclaimerNotice compact variant="procedure" />
     </div>
   );
 }

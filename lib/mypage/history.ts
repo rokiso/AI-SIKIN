@@ -1,5 +1,6 @@
 import "server-only";
 import { getPrisma } from "@/lib/prisma";
+import { auditedCosmeticCopy } from "@/lib/shared/cosmeticComplianceAudit";
 import type { VerifiedIdentity } from "@/lib/session/identity-types";
 import { AuthError } from "@/lib/auth/response";
 import { baumannTypeSchema } from "@/lib/dashboard/types";
@@ -87,7 +88,7 @@ export async function getMyHistory(
           pigmentation: row.pigmentationScore,
           elasticity: row.elasticityScore,
         },
-        summary: row.summaryText,
+        summary: auditedCosmeticCopy(row.summaryText, "diagnostic.report"),
         recommendedIngredients: row.recommendedIngredients,
         cautionIngredients: row.cautionIngredients,
       })),

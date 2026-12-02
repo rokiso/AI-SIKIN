@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ProductView } from "./types";
 import { assertIngredientCopy, baumannTypeSchema } from "./ingredient-rules";
+import { containsProhibitedCosmeticClaim } from "@/lib/shared/cosmeticComplianceFilter";
 
 export const informationUrlSchema = z
   .url()
@@ -34,7 +35,7 @@ const description = z
   .refine((value) => {
     try {
       assertIngredientCopy(value);
-      return true;
+      return !containsProhibitedCosmeticClaim(value);
     } catch {
       return false;
     }
