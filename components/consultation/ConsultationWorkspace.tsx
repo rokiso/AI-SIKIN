@@ -9,11 +9,19 @@ import {
   noteSchema,
   type ConsultationNote,
   type NoteState,
+  type Excerpt,
+  sourceKey,
 } from "@/lib/consultation/types";
 import { RecordSelector } from "./RecordSelector";
 
 const blankNote = (): ConsultationNote => ({ fields: emptyFields(), excerpts: [] });
-export function ConsultationWorkspace({ isMember }: { isMember: boolean }) {
+export function ConsultationWorkspace({
+  isMember,
+  offeredSources,
+}: {
+  isMember: boolean;
+  offeredSources?: Excerpt[];
+}) {
   const [saved, setSaved] = useState<NoteState | null>(
     isMember ? null : { revision: 0, note: null },
   );
@@ -181,6 +189,41 @@ export function ConsultationWorkspace({ isMember }: { isMember: boolean }) {
         </p>
         {!isMember && <SocialAuthModal triggerLabel="로그인하고 계정 노트 이용하기" />}
       </section>
+      {offeredSources && (
+        <section
+          aria-label="돌아보기에서 직접 고른 기록"
+          className="space-y-3 rounded-2xl border border-neutral-200 p-4 text-sm"
+        >
+          <p>
+            돌아보기에서 고른 {offeredSources.length}개 기록만 추가할 수 있어요. 기존 노트의 입력은
+            유지하며, 계정 저장은 아래 저장 버튼을 눌렀을 때만 해요. 사진은 포함하지 않아요.
+          </p>
+          <button
+            type="button"
+            className="button-secondary w-full"
+            disabled={loading || pending || blocked || !saved || !offeredSources.length}
+            onClick={() => {
+              const additions = offeredSources.filter(
+                (source) => !draft.excerpts.some((old) => sourceKey(source) === sourceKey(old)),
+              );
+              if (draft.excerpts.length + additions.length > 20) {
+                setError(
+                  "노트에는 최대 20개를 포함할 수 있어요. 기존 선택 항목을 먼저 정리해 주세요.",
+                );
+                return;
+              }
+              setError("");
+              setDraft({ ...draft, excerpts: [...draft.excerpts, ...additions] });
+              setReview(false);
+              setMessage(
+                "직접 고른 기록을 현재 노트 초안에 추가했어요. 내용을 확인한 뒤 저장해 주세요.",
+              );
+            }}
+          >
+            직접 고른 기록을 노트 초안에 추가
+          </button>
+        </section>
+      )}
       {loading && <p role="status">계정 노트 불러오는 중…</p>}
       {error && (
         <div

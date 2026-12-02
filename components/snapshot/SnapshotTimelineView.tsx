@@ -5,17 +5,15 @@ const levels = { LOW: "낮음", BALANCED: "균형", HIGH: "높음" };
 export function SnapshotImage({
   snapshot,
   compact = false,
+  retryHint = "사진을 불러오지 못했어요. 아래 버튼으로 기록을 새로 불러와 주세요.",
 }: {
-  snapshot: MonthlySnapshot;
+  snapshot: { thumbnailUrl: string; recordDate: string } | MonthlySnapshot;
   compact?: boolean;
+  retryHint?: string;
 }) {
   const [failed, setFailed] = useState(false);
   if (failed)
-    return (
-      <span className="text-xs text-neutral-600">
-        {compact ? "기록" : "사진을 불러오지 못했어요. 아래 버튼으로 기록을 새로 불러와 주세요."}
-      </span>
-    );
+    return <span className="text-xs text-neutral-600">{compact ? "기록" : retryHint}</span>;
   return (
     // eslint-disable-next-line @next/next/no-img-element -- Private signed URLs must bypass shared image optimization caches.
     <img

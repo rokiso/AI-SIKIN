@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { z } from "zod";
@@ -82,6 +82,88 @@ try {
       update: {},
     });
     result = { recorded: true, recordDate };
+  } else if (action === "review") {
+    const state = await readState();
+    const [userId, otherId] = state.userIds;
+    if (!userId || !otherId) throw new Error("Missing local review fixture owners");
+    const date = today();
+    const offset = (n: number) =>
+      new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+    const oldDate = offset(-45),
+      productId = randomUUID();
+    await prisma.skincareRoutine.create({
+      data: {
+        userId,
+        revision: 1,
+        plan: {
+          products: [
+            {
+              id: productId,
+              name: "기록을 살펴볼 보습제",
+              kind: "MOISTURIZER",
+              startedOn: oldDate,
+              note: "사용자가 등록한 날짜",
+            },
+            {
+              id: randomUUID(),
+              name: "시작일 모르는 제품",
+              kind: "TONER",
+              startedOn: null,
+              note: "",
+            },
+          ],
+          am: [productId],
+          pm: [productId],
+        },
+      },
+    });
+    for (let i = 0; i < 40; i++)
+      await prisma.skincareRoutineDay.create({
+        data: {
+          userId,
+          recordDate: new Date(`${offset(-i)}T00:00:00Z`),
+          amUsed: [],
+          pmUsed: [],
+          note: `최근 느낌 메모 ${i}`,
+        },
+      });
+    await prisma.skincareRoutineDay.create({
+      data: {
+        userId,
+        recordDate: new Date(`${oldDate}T00:00:00Z`),
+        amUsed: [productId],
+        pmUsed: [],
+        note: "오래된 느낌 메모: 세안 뒤 당김",
+      },
+    });
+    await prisma.skincareRoutine.create({
+      data: { userId: otherId, plan: { products: [], am: [], pm: [] } },
+    });
+    await prisma.skincareRoutineDay.create({
+      data: {
+        userId: otherId,
+        recordDate: new Date(`${oldDate}T00:00:00Z`),
+        amUsed: [],
+        pmUsed: [],
+        note: "다른 계정의 비공개 메모",
+      },
+    });
+    for (const owner of [userId, otherId])
+      await prisma.dailySnapshot.create({
+        data: {
+          userId: owner,
+          recordDate: new Date(`${oldDate}T00:00:00Z`),
+          s3Key: owner === userId ? "synthetic-review-own-photo" : "synthetic-review-foreign-photo",
+          feedbackComment: "AI_SCORE_NEVER_INCLUDED",
+          feedbackSource: "AI",
+          hydrationLevel: "HIGH",
+          soothingLevel: "HIGH",
+          sebumLevel: "LOW",
+        },
+      });
+    const otherToken = randomBytes(32).toString("hex");
+    await prisma.authSession.create({ data: { userId: otherId, sessionToken: otherToken, expiresAt: new Date(Date.now() + 600000) } });
+    result = { today: date, oldDate, productId, otherToken };
   } else if (action === "cleanup") {
     const state = await readState();
     await prisma.user.deleteMany({ where: { id: { in: state.userIds } } });

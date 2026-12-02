@@ -21,6 +21,7 @@ export default defineConfig({
         "cleansing-guide.spec.ts",
         "skincare-factcheck.spec.ts",
         "compliance.spec.ts",
+        "skin-review.spec.ts",
         "ingredient-dictionary.spec.ts",
         "skin-concern-guide.spec.ts",
         "routine.spec.ts",

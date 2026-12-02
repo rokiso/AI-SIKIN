@@ -9,7 +9,9 @@
     box-shadow: none;
   }
   body:has(#consultation-print) #app-shell > :not(main),
-  body:has(#consultation-print) main > :not(#consultation-page),
+  body:has(#consultation-print) main > :not(#consultation-page):not(#skin-review-page),
+  body:has(#consultation-print) #skin-review-page > :not([data-review-workspace]),
+  body:has(#consultation-print) [data-review-workspace] > :not(#consultation-page),
   #consultation-page > :not(#consultation-workspace),
   #consultation-workspace > :not(#consultation-print) {
     display: none !important;
