@@ -47,6 +47,9 @@ export default async function SnapshotPage() {
           description="그날의 피부 상태를 사진과 함께 남기고 돌아볼 수 있는 나만의 기록 공간이에요."
         />
       )}
+      <Link href="/privacy" className="button-secondary w-full">
+        개인정보·사진 관리
+      </Link>
       <Link href="/snapshot/review" className="button-secondary w-full">
         내 피부 기록 돌아보기
       </Link>

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { usePrivatePhotoChanged } from "@/components/privacy/usePrivatePhotoChanged";
 import type { MonthlySnapshot } from "@/lib/snapshot/calendar";
 const levels = { LOW: "낮음", BALANCED: "균형", HIGH: "높음" };
 export function SnapshotImage({
@@ -7,11 +8,26 @@ export function SnapshotImage({
   compact = false,
   retryHint = "사진을 불러오지 못했어요. 아래 버튼으로 기록을 새로 불러와 주세요.",
 }: {
-  snapshot: { thumbnailUrl: string; recordDate: string } | MonthlySnapshot;
+  snapshot: { thumbnailUrl: string | null; recordDate: string } | MonthlySnapshot;
   compact?: boolean;
   retryHint?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const privacyChanged = usePrivatePhotoChanged();
+  if (privacyChanged)
+    return (
+      <span className="text-xs text-neutral-600">
+        {compact
+          ? "기록"
+          : "사진 정보가 변경되어 표시를 멈췄어요. 화면을 다시 열어 최신 기록을 확인해 주세요."}
+      </span>
+    );
+  if (!snapshot.thumbnailUrl)
+    return (
+      <span className="text-xs text-neutral-600">
+        {compact ? "기록" : "사진 삭제를 요청해 표시하지 않아요. 날짜와 기록은 남아 있어요."}
+      </span>
+    );
   if (failed)
     return <span className="text-xs text-neutral-600">{compact ? "기록" : retryHint}</span>;
   return (

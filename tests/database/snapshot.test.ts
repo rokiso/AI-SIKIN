@@ -94,7 +94,7 @@ describe("KST daily snapshot lifecycle", () => {
       recordDate: getKstDate(),
       conditions: null,
       feedbackSource: "GENERAL_GUIDANCE",
-      viewUrl: "https://test-vault.invalid/view",
+      viewUrl: `/api/v1/privacy/photos/${saved.row.id}/image`,
     });
     expect(today.snapshot?.feedbackComment).toContain("판정하지 않았습니다");
     await expect(issueSnapshotUpload(userId, file)).rejects.toMatchObject({

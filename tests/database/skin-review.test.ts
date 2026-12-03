@@ -148,7 +148,8 @@ describe("private skin review and consultation selection", () => {
     });
     expect(body.data.days[1]).toMatchObject({ photo: null, feeling: null, starts: [] });
     expect(body.data.undatedProductCount).toBe(1);
-    expect(state.sign.mock.calls).toEqual([["owner-photo"]]);
+    expect(body.data.days[0].photo.thumbnailUrl).toBe(`/api/v1/privacy/photos/${ownPhoto.id}/image`);
+    expect(state.sign).not.toHaveBeenCalled();
     expect(JSON.stringify(body)).not.toMatch(
       /foreign-private|다른 계정 비공개|AI_PRIVATE|amUsed|pmUsed|"am"|"pm"|현재 배치|"s3Key"|conditions/,
     );
@@ -174,9 +175,10 @@ describe("private skin review and consultation selection", () => {
     expect((await GET(req(today(), today()))).status).toBe(401);
     expect(state.sign).not.toHaveBeenCalled();
   });
-  it("keeps an existing photo distinct from no record when signing is unavailable", async () => {
+  it("keeps a deletion-blocked photo record distinct from no record", async () => {
     const owner = await account();
-    await photo(owner, today(), "owner-photo");
+    const blocked = await photo(owner, today(), "owner-photo");
+    await db.photoDeletion.create({data:{userId:owner,kind:"SNAPSHOT",targetId:blocked.id,s3Key:"owner-photo",scope:"PHOTO_ONLY"}});
     state.sign.mockRejectedValue(new Error("private provider details"));
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const data = await readSkinReview(owner, { from: today(), to: today() });

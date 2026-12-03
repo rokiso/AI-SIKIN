@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { usePrivatePhotoChanged } from "@/components/privacy/usePrivatePhotoChanged";
 import { CheckCircle2 } from "lucide-react";
 import type { SnapshotView } from "@/lib/snapshot/types";
 const labels = { LOW: "낮음", BALANCED: "균형", HIGH: "높음" };
@@ -11,6 +12,7 @@ export function TodayFeedbackCard({
   onRefresh: () => void;
 }) {
   const [failed, setFailed] = useState(false);
+  const privacyChanged = usePrivatePhotoChanged();
   const conditions = snapshot.conditions;
   return (
     <section
@@ -24,7 +26,15 @@ export function TodayFeedbackCard({
         </h2>
       </div>
       <p className="text-sm text-neutral-600">{snapshot.recordDate} · 한국 시간</p>
-      {failed ? (
+      {privacyChanged ? (
+        <p className="text-sm">
+          사진 정보가 변경되어 표시를 멈췄어요. 화면을 다시 열어 최신 기록을 확인해 주세요.
+        </p>
+      ) : !snapshot.viewUrl ? (
+        <p className="text-sm">
+          사진 삭제를 요청해 표시하지 않아요. 날짜와 관리 안내는 남아 있어요.
+        </p>
+      ) : failed ? (
         <div role="alert" className="space-y-3 text-sm">
           <p>사진을 불러오지 못했어요. 관리 안내는 아래에서 확인할 수 있어요.</p>
           <button

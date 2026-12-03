@@ -39,6 +39,9 @@ export default async function MyPage() {
       <Link href="/goals" className="button-secondary w-full">
         내 피부 관리 목표
       </Link>
+      <Link href="/privacy" className="button-secondary w-full">
+        개인정보·사진 관리
+      </Link>
       <Link href="/snapshot/review" className="button-secondary w-full">
         내 피부 기록 돌아보기
       </Link>

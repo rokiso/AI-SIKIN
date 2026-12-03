@@ -6,7 +6,8 @@ import { consentSubmissionSchema, consentTermsSchema } from "./types";
 import type { consentRequestMetadata } from "@/lib/server/getClientIp";
 
 const type = "BIOMETRIC_FACE_DATA" as const;
-const ownerWhere = (owner: UploadOwner) =>
+type ConsentOwner = { kind: "member"; userId: string } | { kind: "guest"; guestDeviceId: string };
+const ownerWhere = (owner: ConsentOwner) =>
   owner.kind === "member"
     ? { userId: owner.userId }
     : { userId: null, guestDeviceId: owner.guestDeviceId };
@@ -44,7 +45,7 @@ function projectTerms(row: {
 export async function getLatestConsentTerms() {
   return projectTerms(await activeTerms(getPrisma()));
 }
-export async function getConsentStatus(owner: UploadOwner) {
+export async function getConsentStatus(owner: ConsentOwner) {
   return getPrisma().$transaction(async (tx) => {
     const active = await activeTerms(tx, true);
     const previous = await tx.userConsentHistory.findFirst({

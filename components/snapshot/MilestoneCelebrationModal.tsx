@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { usePrivatePhotoChanged } from "@/components/privacy/usePrivatePhotoChanged";
 import { Award, X } from "lucide-react";
 import { milestoneDetailResponse, type MilestoneDetail } from "@/lib/snapshot/milestone-types";
 import { snapshotRequest } from "@/lib/snapshot/client";
@@ -13,13 +14,20 @@ function ComparisonPhoto({
   label: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const privacyChanged = usePrivatePhotoChanged();
   return (
     <figure className="min-w-0 space-y-2">
       <figcaption className="text-sm font-semibold">
         {label}
         <span className="mt-1 block text-xs font-normal text-neutral-600">{photo.recordDate}</span>
       </figcaption>
-      {failed ? (
+      {privacyChanged ? (
+        <p className="text-sm">
+          사진 정보가 변경되어 표시를 멈췄어요. 화면을 다시 열어 최신 기록을 확인해 주세요.
+        </p>
+      ) : !photo.viewUrl ? (
+        <p className="text-sm">사진 삭제를 요청해 표시하지 않아요.</p>
+      ) : failed ? (
         <p role="status" className="rounded-xl bg-surface-muted p-3 text-sm">
           사진 링크가 만료됐거나 사진을 불러오지 못했어요. 아래에서 다시 불러와주세요.
         </p>

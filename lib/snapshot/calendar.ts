@@ -1,3 +1,4 @@
+import { privateImageUrlSchema } from "@/lib/privacy/image-types";
 import { z } from "zod";
 import { snapshotSchema } from "./types";
 export const monthlyQuerySchema = z
@@ -15,7 +16,7 @@ export const monthlyQuerySchema = z
   .strict();
 export const monthlySnapshotSchema = snapshotSchema
   .omit({ viewUrl: true })
-  .extend({ thumbnailUrl: z.url() });
+  .extend({ thumbnailUrl: privateImageUrlSchema });
 export const monthlyResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({

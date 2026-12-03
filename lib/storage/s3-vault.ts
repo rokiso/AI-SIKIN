@@ -14,6 +14,7 @@ import type { ObjectIdentifier } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getVaultConfiguration } from "@/lib/server-env";
 import { uploadEtagSchema, type UploadFile } from "@/lib/diagnostic/upload-validation";
+import { assertPhotoAvailable } from "@/lib/privacy/availability";
 
 function vault() {
   const config = getVaultConfiguration();
@@ -78,6 +79,7 @@ export async function readImageMetadata(s3Key: string, signal?: AbortSignal) {
 }
 
 export async function signImageView(s3Key: string): Promise<string> {
+  await assertPhotoAvailable(s3Key);
   const { client, bucket } = vault();
   try {
     return await getSignedUrl(
@@ -89,6 +91,28 @@ export async function signImageView(s3Key: string): Promise<string> {
       }),
       { expiresIn: 300 },
     );
+  } finally {
+    client.destroy();
+  }
+}
+
+export async function readPrivateImage(s3Key: string) {
+  await assertPhotoAvailable(s3Key);
+  const { client, bucket } = vault();
+  try {
+    const object = await client.send(new GetObjectCommand({ Bucket: bucket, Key: s3Key }), {
+      abortSignal: AbortSignal.timeout(10000),
+    });
+    if (
+      !object.Body ||
+      !object.ContentLength ||
+      object.ContentLength > 10 * 1024 * 1024 ||
+      !["image/jpeg", "image/png", "image/webp"].includes(object.ContentType ?? "")
+    )
+      throw new Error("Invalid private image");
+    const bytes = await object.Body.transformToByteArray();
+    if (bytes.byteLength > 10 * 1024 * 1024) throw new Error("Private image too large");
+    return { bytes, contentType: object.ContentType! };
   } finally {
     client.destroy();
   }

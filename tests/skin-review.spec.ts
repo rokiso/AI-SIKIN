@@ -103,8 +103,11 @@ for (const width of [320, 1280])
   }, info) => {
     await login(context, baseURL);
     await page.setViewportSize({ width, height: 960 });
-    await page.route("https://snapshot-vault.invalid/**", (r) =>
-      r.fulfill({ status: 200, contentType: "image/svg+xml", body: syntheticImage }),
+    await page.route(
+      (url) =>
+        (url.pathname.startsWith("/api/v1/privacy/photos/") && url.pathname.endsWith("/image")) ||
+        url.hostname === "snapshot-vault.invalid",
+      (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: syntheticImage }),
     );
     if (!baseURL) throw Error("Local base URL required");
     const initial = await context.request.post("/api/v1/consultation", {
@@ -202,8 +205,11 @@ test("guest entry links do not request private records and account change never 
   browser,
   baseURL,
 }) => {
-  await page.route("https://snapshot-vault.invalid/**", (route) =>
-    route.fulfill({ contentType: "image/svg+xml", body: syntheticImage }),
+  await page.route(
+    (url) =>
+      (url.pathname.startsWith("/api/v1/privacy/photos/") && url.pathname.endsWith("/image")) ||
+      url.hostname === "snapshot-vault.invalid",
+    (route) => route.fulfill({ contentType: "image/svg+xml", body: syntheticImage }),
   );
   let loads = 0;
   page.on("request", (r) => {
@@ -233,8 +239,11 @@ test("guest entry links do not request private records and account change never 
     },
   ]);
   const otherPage = await outsider.newPage();
-  await otherPage.route("https://snapshot-vault.invalid/**", (route) =>
-    route.fulfill({ contentType: "image/svg+xml", body: syntheticImage }),
+  await otherPage.route(
+    (url) =>
+      (url.pathname.startsWith("/api/v1/privacy/photos/") && url.pathname.endsWith("/image")) ||
+      url.hostname === "snapshot-vault.invalid",
+    (route) => route.fulfill({ contentType: "image/svg+xml", body: syntheticImage }),
   );
   await open(otherPage);
   await period(otherPage);
@@ -285,10 +294,14 @@ test("empty dates, failed requests, invalid ranges and private photo retries pre
   );
   actual.days[0].photo!.thumbnailUrl = "https://snapshot-vault.invalid/synthetic-retry-photo";
   let failImage = true;
-  await page.route("https://snapshot-vault.invalid/**", (r) =>
-    failImage
-      ? r.fulfill({ status: 403, body: "expired" })
-      : r.fulfill({ status: 200, contentType: "image/svg+xml", body: syntheticImage }),
+  await page.route(
+    (url) =>
+      (url.pathname.startsWith("/api/v1/privacy/photos/") && url.pathname.endsWith("/image")) ||
+      url.hostname === "snapshot-vault.invalid",
+    (r) =>
+      failImage
+        ? r.fulfill({ status: 403, body: "expired" })
+        : r.fulfill({ status: 200, contentType: "image/svg+xml", body: syntheticImage }),
   );
   await open(page);
   await page.route("**/api/v1/skin-review?*", (route) =>

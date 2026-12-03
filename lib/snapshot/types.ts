@@ -1,3 +1,4 @@
+import { privateImageUrlSchema } from "@/lib/privacy/image-types";
 import { z } from "zod";
 import { uploadCompleteSchema, uploadFileSchema } from "@/lib/diagnostic/upload-validation";
 export { uploadFileSchema };
@@ -30,7 +31,7 @@ export const snapshotSchema = z.object({
       sebumLevel: conditionSchema,
     })
     .nullable(),
-  viewUrl: z.url(),
+  viewUrl: privateImageUrlSchema,
   createdAt: z.iso.datetime(),
 });
 export const todaySnapshotResponse = z.object({

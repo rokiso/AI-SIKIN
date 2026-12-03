@@ -1,10 +1,11 @@
 import "server-only";
+import { snapshotImageUrl } from "@/lib/privacy/availability";
 import { generateSnapshotFeedback } from "./feedback";
 import { randomUUID } from "node:crypto";
 import { getPrisma } from "@/lib/prisma";
 import type { DailySnapshot } from "@/generated/prisma/client";
 import { getKstDate, getKstRecordDate } from "@/lib/dashboard/date";
-import { readImageMetadata, signImageUpload, signImageView } from "@/lib/storage/s3-vault";
+import { readImageMetadata, signImageUpload } from "@/lib/storage/s3-vault";
 import type { UploadFile } from "@/lib/diagnostic/upload-validation";
 import { AuthError } from "@/lib/auth/response";
 import { recordSnapshotSchema, type SnapshotView } from "./types";
@@ -34,7 +35,7 @@ export async function snapshotView(row: DailySnapshot): Promise<SnapshotView> {
             sebumLevel: row.sebumLevel,
           }
         : null,
-    viewUrl: await signImageView(row.s3Key),
+    viewUrl: await snapshotImageUrl(row.id, row.s3Key),
     createdAt: row.createdAt.toISOString(),
   };
 }

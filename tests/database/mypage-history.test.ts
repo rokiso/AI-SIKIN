@@ -109,7 +109,7 @@ describe("private mypage history projection", () => {
     expect(data.snapshots.items[0].snapshotId).toBe(ownPhoto.id);
     expect(data.snapshots.items[0].conditions).toBeNull();
     expect(data.snapshots.items[0].s3Key).toBeUndefined();
-    expect(state.sign).toHaveBeenCalledTimes(1);
+    expect(state.sign).not.toHaveBeenCalled();
     expect((await GET(request(`userId=${stranger}`))).status).toBe(400);
   });
   it("uses signed guests only and returns no member-owned records or snapshots", async () => {
@@ -171,7 +171,7 @@ describe("private mypage history projection", () => {
     state.sign.mockRejectedValue(new Error("private storage detail"));
     expect((await GET(request("tab=diagnostics"))).status).toBe(200);
     const failed = await GET(request("tab=snapshots"));
-    expect(failed.status).toBe(503);
+    expect(failed.status).toBe(200);
     expect(await failed.text()).not.toContain("private storage");
   });
   it("denies expired and revoked credentials and returns honest empty history", async () => {

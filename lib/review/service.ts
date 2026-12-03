@@ -3,7 +3,7 @@ import { getPrisma } from "@/lib/prisma";
 import { AuthError } from "@/lib/auth/response";
 import { getKstDate } from "@/lib/dashboard/date";
 import { planSchema } from "@/lib/routine/types";
-import { signImageView } from "@/lib/storage/s3-vault";
+import { snapshotImageUrl } from "@/lib/privacy/availability";
 import { productExcerpt, feelingExcerpt, snapshotExcerpt } from "@/lib/consultation/excerpts";
 import { reviewRangeSchema, shiftReviewDate, type ReviewData } from "./types";
 
@@ -43,13 +43,18 @@ export async function readSkinReview(
     await Promise.all(
       photos.map(async (photo) => {
         let thumbnailUrl: string | null = null;
+        let deletionRequested = false;
         try {
-          thumbnailUrl = await signImageView(photo.s3Key);
+          thumbnailUrl = await snapshotImageUrl(photo.id, photo.s3Key);
+          deletionRequested = thumbnailUrl === null;
         } catch {
           console.error("[skin-review] Private photo link unavailable");
         }
         const date = photo.recordDate.toISOString().slice(0, 10);
-        return [date, { thumbnailUrl, excerpt: snapshotExcerpt(photo.id, date) }] as const;
+        return [
+          date,
+          { thumbnailUrl, deletionRequested, excerpt: snapshotExcerpt(photo.id, date) },
+        ] as const;
       }),
     ),
   );

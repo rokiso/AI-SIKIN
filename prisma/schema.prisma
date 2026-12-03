@@ -63,6 +63,7 @@ model User {
   skincareRoutine    SkincareRoutine?
   consultationNote   ConsultationNote?
   skincareGoals      SkincareGoals?
+  photoDeletions PhotoDeletion[]
   createdAt          DateTime             @default(now()) @db.Timestamptz @map("created_at")
   updatedAt          DateTime             @updatedAt @db.Timestamptz @map("updated_at")
 
@@ -88,6 +89,20 @@ model SkincareGoals {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("skincare_goals")
+}
+
+model PhotoDeletion {
+  id String @id @default(uuid())
+  userId String @map("user_id")
+  kind String
+  targetId String @map("target_id")
+  s3Key String @unique @map("s3_key")
+  scope String
+  createdAt DateTime @default(now()) @db.Timestamptz @map("created_at")
+  completedAt DateTime? @db.Timestamptz @map("completed_at")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+  @@map("photo_deletions")
 }
 
 model SkincareRoutineDay {

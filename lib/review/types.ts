@@ -1,3 +1,4 @@
+import { privateImageUrlSchema } from "@/lib/privacy/image-types";
 import { z } from "zod";
 import { excerptSchema } from "@/lib/consultation/types";
 
@@ -32,7 +33,13 @@ export const reviewDataSchema = z.object({
     .array(
       z.object({
         date: z.iso.date(),
-        photo: z.object({ thumbnailUrl: z.url().nullable(), excerpt: excerptSchema }).nullable(),
+        photo: z
+          .object({
+            thumbnailUrl: privateImageUrlSchema,
+            deletionRequested: z.boolean().default(false),
+            excerpt: excerptSchema,
+          })
+          .nullable(),
         feeling: excerptSchema.nullable(),
         starts: z.array(excerptSchema).max(20),
       }),

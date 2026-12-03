@@ -164,6 +164,17 @@ try {
     const otherToken = randomBytes(32).toString("hex");
     await prisma.authSession.create({ data: { userId: otherId, sessionToken: otherToken, expiresAt: new Date(Date.now() + 600000) } });
     result = { today: date, oldDate, productId, otherToken };
+  } else if (action === "privacy") {
+    const state = await readState();
+    const [userId, otherId] = state.userIds;
+    if(!userId || !otherId) throw new Error("Missing privacy fixture owners");
+    const date=today();
+    const own=await prisma.dailySnapshot.create({data:{userId,recordDate:new Date(date+"T00:00:00Z"),s3Key:`daily-snapshots/snp-${randomUUID()}.jpg`,feedbackComment:"개인정보 검증용 별도 관리 안내"}});
+    const foreign=await prisma.dailySnapshot.create({data:{userId:otherId,recordDate:new Date(date+"T00:00:00Z"),s3Key:`daily-snapshots/snp-${randomUUID()}.jpg`,feedbackComment:"다른 계정 비공개 안내"}});
+    await prisma.consultationNote.create({data:{userId,content:{fields:{onset:"",circumstances:"",changes:"",questions:"상담 노트에 남길 질문"},excerpts:[{ref:{kind:"SNAPSHOT",id:own.id},title:`${date} 피부 사진 기록`,text:`${date}에 피부 사진을 기록했어요. 사진 외관은 촬영 환경에 따라 달라질 수 있어요.`}]}}});
+    const upload=await prisma.imageUploadSession.create({data:{userId,s3Key:`raw-faces/${randomUUID()}.jpg`,mimeType:"image/jpeg",fileSizeBytes:100000,expiresAt:new Date(0),status:"UPLOADED"}});
+    const otherToken=randomBytes(32).toString("hex");await prisma.authSession.create({data:{userId:otherId,sessionToken:otherToken,expiresAt:new Date(Date.now()+600000)}});
+    result={photoId:own.id,foreignId:foreign.id,uploadId:upload.id,date,otherToken};
   } else if (action === "cleanup") {
     const state = await readState();
     await prisma.user.deleteMany({ where: { id: { in: state.userIds } } });

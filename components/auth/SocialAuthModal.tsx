@@ -1,8 +1,9 @@
 "use client";
 import { useRef, useState } from "react";
 import { LoaderCircle, X } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { z } from "zod";
+import { notifyPrivacyTabs } from "@/lib/privacy/tab-events";
 import type { Provider } from "@/lib/auth/validation";
 
 const authorizeResponse = z.object({
@@ -138,7 +139,6 @@ export function SocialAuthModal({
   );
 }
 export function LogoutButton() {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const inFlight = useRef(false);
@@ -156,7 +156,8 @@ export function LogoutButton() {
         .object({ success: z.literal(true), data: z.object({ loggedOut: z.literal(true) }) })
         .safeParse(await response.json());
       if (!response.ok || !result.success) throw new Error("Logout failed");
-      router.refresh();
+      notifyPrivacyTabs("logout");
+      window.location.replace("/mypage");
     } catch {
       setFailed(true);
     } finally {

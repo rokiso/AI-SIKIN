@@ -1,3 +1,4 @@
+import { privateImageUrlSchema } from "@/lib/privacy/image-types";
 import { z } from "zod";
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const milestoneType = z.enum(["STREAK_3_DAYS", "STREAK_7_DAYS"]);
@@ -33,7 +34,7 @@ const comparison = z.object({
   current: conditionLevel.nullable(),
   improved: z.boolean().nullable(),
 });
-const photo = z.object({ id: z.string(), recordDate: date, viewUrl: z.url() });
+const photo = z.object({ id: z.string(), recordDate: date, viewUrl: privateImageUrlSchema });
 export const milestoneDetailSchema = milestoneSummarySchema.extend({
   comparison: z.object({ hydration: comparison, soothing: comparison, sebum: comparison }),
   snapshots: z.object({ start: photo, achieved: photo }),

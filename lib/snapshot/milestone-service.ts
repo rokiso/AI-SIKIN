@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getPrisma } from "@/lib/prisma";
 import { getKstDate } from "@/lib/dashboard/date";
 import { AuthError } from "@/lib/auth/response";
-import { signImageView } from "@/lib/storage/s3-vault";
+import { snapshotImageUrl } from "@/lib/privacy/availability";
 import { milestoneSummary } from "./milestone-issuance";
 import { isSnapshotMilestonesEnabled } from "@/lib/server-env";
 import { calculateStreak, compareCondition } from "./milestone-calculation";
@@ -93,8 +93,8 @@ export async function getSnapshotMilestone(userId: string, id: string): Promise<
     throw new AuthError(403, "FORBIDDEN_MILESTONE", "이 리포트를 조회할 권한이 없습니다.");
   // Only sign keys after checking the report and both referenced photo owners.
   const [startUrl, achievedUrl] = await Promise.all([
-    signImageView(row.startSnapshot.s3Key),
-    signImageView(row.achievedSnapshot.s3Key),
+    snapshotImageUrl(row.startSnapshotId, row.startSnapshot.s3Key),
+    snapshotImageUrl(row.achievedSnapshotId, row.achievedSnapshot.s3Key),
   ]);
   return {
     ...milestoneSummary(row),

@@ -80,7 +80,7 @@ describe("private monthly snapshot projection", () => {
     await db.authSession.deleteMany({ where: { userId: id } });
     expect((await GET(request())).status).toBe(401);
   });
-  it("returns only owned month records and real 300-second SDK signatures without keys", async () => {
+  it("returns only owned month records and live-auth image paths without storage keys", async () => {
     const id = await account();
     const other = await account();
     await login(id);
@@ -99,9 +99,7 @@ describe("private monthly snapshot projection", () => {
       "2026-11-02",
     ]);
     for (const item of body.data.snapshots) {
-      const url = new URL(item.thumbnailUrl);
-      expect(url.searchParams.get("X-Amz-Expires")).toBe("300");
-      expect(url.searchParams.has("X-Amz-Signature")).toBe(true);
+      expect(item.thumbnailUrl).toBe(`/api/v1/privacy/photos/${item.id}/image`);
       expect(item.s3Key).toBeUndefined();
     }
     expect(body.data.snapshots[0].conditions.hydrationLevel).toBe("LOW");

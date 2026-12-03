@@ -23,6 +23,7 @@ export default defineConfig({
         "compliance.spec.ts",
         "skin-review.spec.ts",
         "skincare-goals.spec.ts",
+        "photo-privacy.spec.ts",
         "ingredient-dictionary.spec.ts",
         "skin-concern-guide.spec.ts",
         "routine.spec.ts",

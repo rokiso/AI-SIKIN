@@ -270,6 +270,11 @@ export function SkinReviewWorkspace({
                                 thumbnailUrl: day.photo.thumbnailUrl,
                               }}
                             />
+                          ) : day.photo.deletionRequested ? (
+                            <p>
+                              사진 삭제를 요청해 표시하지 않아요. 기록 날짜와 별도로 남긴 메모는
+                              유지돼요.
+                            </p>
                           ) : (
                             <p>
                               사진을 불러오지 못했어요. 기록 날짜는 유지돼요. 기간 기록 보기로 다시
