@@ -56,7 +56,7 @@ describe("dashboard screen states", () => {
     expect(screen.getByText("정밀 피부 분석(바우만 16타입)")).toBeDefined();
     expect(
       screen.getByRole("navigation", { name: "맞춤 관리 바로가기" }).querySelectorAll("a"),
-    ).toHaveLength(7);
+    ).toHaveLength(8);
     expect(screen.getByRole("link", { name: /자외선 차단 가이드/ }).getAttribute("href")).toBe(
       "/catalog/products/sun-protection",
     );
@@ -66,6 +66,7 @@ describe("dashboard screen states", () => {
     expect(screen.getByRole("link", { name: /스킨케어가 처음이라면/ }).getAttribute("href")).toBe(
       "/catalog/products/guide",
     );
+    expect(screen.getByRole("link", { name: /내 피부 관리 목표/ }).getAttribute("href")).toBe("/goals");
     expect(screen.queryByText("오늘 스냅샷 남기기")).toBeNull();
   });
 
@@ -101,6 +102,7 @@ describe("dashboard screen states", () => {
     );
     expect(screen.getByText("오늘의 피부 기록 완료")).toBeDefined();
     expect(screen.getByText("저장된 오늘의 피부 피드백")).toBeDefined();
+    expect(screen.getByRole("link", { name: /내 피부 관리 목표/ }).getAttribute("href")).toBe("/goals");
     expect(screen.queryByText("오늘 스냅샷 남기기")).toBeNull();
   });
 

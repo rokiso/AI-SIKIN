@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getAppUserSession } from "@/lib/session/server";
 import { getKstDate } from "@/lib/dashboard/date";
 import { PageHeading } from "@/components/ui/PageHeading";
@@ -34,6 +35,9 @@ export default async function SkinReviewPage() {
           ‘기록 없음’으로 남겨요.
         </p>
       </aside>
+      <Link href="/goals" className="button-secondary w-full">
+        내 피부 관리 목표
+      </Link>
       <SkinReviewWorkspace
         key={session.userId ?? "guest"}
         isMember={session.isAuthenticated}

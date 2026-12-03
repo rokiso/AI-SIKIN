@@ -44,6 +44,12 @@ const destinations = [
     description: "일상의 변화를 한 장씩",
     icon: CalendarDays,
   },
+  {
+    href: "/goals",
+    title: "내 피부 관리 목표",
+    description: "점수 없이 작은 관리 습관을 돌아봐요",
+    icon: BookOpen,
+  },
 ];
 
 export function QuickNavGrid() {

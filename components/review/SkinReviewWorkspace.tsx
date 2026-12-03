@@ -86,8 +86,14 @@ export function SkinReviewWorkspace({
     [today, accountId],
   );
   useEffect(() => {
-    if (isMember) void load(initialReviewRange(today));
+    // Schedule the initial request after effect setup; cleanup can cancel it
+    // before it starts when the account changes or Strict Mode remounts.
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled && isMember) void load(initialReviewRange(today));
+    });
     return () => {
+      cancelled = true;
       work.current?.abort();
       locked.current = false;
     };

@@ -36,6 +36,9 @@ export default async function MyPage() {
         {session.isAuthenticated ? <LogoutButton /> : <SocialAuthModal />}
       </section>
       <MyHistory />
+      <Link href="/goals" className="button-secondary w-full">
+        내 피부 관리 목표
+      </Link>
       <Link href="/snapshot/review" className="button-secondary w-full">
         내 피부 기록 돌아보기
       </Link>
