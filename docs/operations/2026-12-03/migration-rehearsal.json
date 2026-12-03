@@ -1,0 +1,62 @@
+{
+  "localOnly": true,
+  "passed": true,
+  "cases": [
+    {
+      "case": "original fingerprint rejects additional NOT NULL catalog records",
+      "passed": true
+    },
+    {
+      "case": "original mismatch leaves baseline 19 unchanged",
+      "passed": true
+    },
+    {
+      "case": "v2 accepts extra NOT NULL catalog rows while checking column nullability",
+      "passed": true
+    },
+    {
+      "case": "v2 still rejects a genuinely nullable required column",
+      "passed": true
+    },
+    {
+      "case": "v2 still rejects a missing ownership foreign key",
+      "passed": true
+    },
+    {
+      "case": "19 to 21 and all synthetic existing records unchanged",
+      "passed": true
+    },
+    {
+      "case": "repeat 21 is idempotent",
+      "passed": true
+    },
+    {
+      "case": "recorded 21 with damaged new table rejected",
+      "passed": true
+    },
+    {
+      "case": "changed baseline checksum rejected",
+      "passed": true
+    },
+    {
+      "case": "unfinished migration rejected",
+      "passed": true
+    },
+    {
+      "case": "unrecorded structure rejected",
+      "passed": true
+    },
+    {
+      "case": "altered second SQL payload rejected atomically",
+      "passed": true
+    },
+    {
+      "case": "first DDL and history rolled back after second payload failure",
+      "passed": true
+    },
+    {
+      "case": "unexpected partial 20 state rejected",
+      "passed": true
+    }
+  ]
+}
