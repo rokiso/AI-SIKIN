@@ -304,6 +304,14 @@ export function getAiHealthcheckToken(): string | null {
     : null;
 }
 
+// Separate from AWS credentials and AI operations. Unset means storage checks are disabled.
+export function getStorageHealthcheckToken(): string | null {
+  const value = process.env.STORAGE_HEALTHCHECK_TOKEN;
+  return value && /^[A-Za-z0-9_-]{32,256}$/.test(value) && !value.startsWith("replace-with-")
+    ? value
+    : null;
+}
+
 export function getConsentTrustedIpHeader() {
   const result = z
     .enum(["x-forwarded-for", "x-real-ip", "x-vercel-forwarded-for"])
