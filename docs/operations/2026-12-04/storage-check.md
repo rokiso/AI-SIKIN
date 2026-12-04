@@ -53,7 +53,11 @@ timeout; inspect the synthetic fixtures in the bucket before retrying.
 `cleanupComplete=true` are required. Failure remains FAIL even if cleanup later
 succeeds. `cleanupPendingKeys` names only this run's synthetic files for operator
 cleanup; never delete any other objects. SDK errors, credentials and signed URLs
-are not returned or logged. A platform hard kill can interrupt cleanup: inspect
+are not returned or logged. `failure` and `cleanupFailures` contain only fixed,
+allowlisted AWS codes (or generic categories) and HTTP status numbers, not AWS
+messages or request IDs. Upload XML is read with an 8 KiB limit. Diagnose those
+codes before asking the operator to change credentials or permissions.
+A platform hard kill can interrupt cleanup: inspect
 the `storage-check-` fixtures if there is no final response.
 
 ## Limits and shutdown

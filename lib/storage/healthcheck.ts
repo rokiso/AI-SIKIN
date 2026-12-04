@@ -48,6 +48,95 @@ const fixture = Buffer.from(
   "base64",
 );
 
+// Only fixed diagnostic codes may leave the server. AWS messages, request IDs,
+// signed URLs and credential IDs are deliberately excluded.
+const awsCodes = new Set([
+  "AccessDenied",
+  "AllAccessDisabled",
+  "InvalidAccessKeyId",
+  "InvalidSecurity",
+  "SignatureDoesNotMatch",
+  "IncompleteSignature",
+  "AuthorizationHeaderMalformed",
+  "AuthorizationQueryParametersError",
+  "ExpiredToken",
+  "InvalidToken",
+  "TokenRefreshRequired",
+  "RequestExpired",
+  "RequestTimeTooSkewed",
+  "NoSuchBucket",
+  "NoSuchKey",
+  "PermanentRedirect",
+  "TemporaryRedirect",
+  "IllegalLocationConstraintException",
+  "InvalidRequest",
+  "InvalidArgument",
+  "BadDigest",
+  "InvalidDigest",
+  "MalformedXML",
+  "SlowDown",
+  "ServiceUnavailable",
+]);
+type Failure = { code: string; httpStatus: number | null };
+class StorageProbeError extends Error {
+  constructor(readonly failure: Failure) {
+    super("Storage check failed");
+  }
+}
+function safeFailure(error: unknown): Failure {
+  if (error instanceof StorageProbeError) return error.failure;
+  let code = "UNCLASSIFIED_FAILURE";
+  let status: unknown;
+  if (error && typeof error === "object") {
+    if ("name" in error && typeof error.name === "string") {
+      if (awsCodes.has(error.name)) code = error.name;
+      else if (["AbortError", "TimeoutError", "RequestTimeout"].includes(error.name))
+        code = "REQUEST_TIMEOUT";
+      else if (error.name === "TypeError") code = "NETWORK_FAILURE";
+      else if (error.name === "CredentialsProviderError") code = "CREDENTIAL_CONFIGURATION_FAILURE";
+    }
+    if (
+      "$metadata" in error &&
+      error.$metadata &&
+      typeof error.$metadata === "object" &&
+      "httpStatusCode" in error.$metadata
+    )
+      status = error.$metadata.httpStatusCode;
+  }
+  return {
+    code,
+    httpStatus:
+      typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599
+        ? status
+        : null,
+  };
+}
+async function uploadFailure(response: Response): Promise<Failure> {
+  // Bound the error body and extract only a known Code; never return the XML.
+  const reader = response.body?.getReader();
+  let text = "";
+  let remaining = 8192;
+  if (reader) {
+    const decoder = new TextDecoder();
+    try {
+      while (remaining > 0) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        text += decoder.decode(value.subarray(0, remaining), { stream: true });
+        remaining -= value.length;
+      }
+    } finally {
+      await reader.cancel();
+      reader.releaseLock();
+    }
+  }
+  const code = text.match(/<Code>([A-Za-z0-9]+)<\/Code>/)?.[1];
+  return {
+    code: code && awsCodes.has(code) ? code : "UPLOAD_HTTP_FAILURE",
+    httpStatus: response.status,
+  };
+}
+
 export async function runStorageCheck() {
   const config = getVaultConfiguration();
   // This operational check is for real AWS. Do not fetch an arbitrary configured endpoint.
@@ -65,6 +154,8 @@ export async function runStorageCheck() {
   const checked: string[] = [];
   let stage = "upload";
   let failed = false;
+  let failure: Failure | null = null;
+  const cleanupFailures: Array<Failure & { key: string }> = [];
   try {
     for (const prefix of ["raw-faces", "daily-snapshots"]) {
       const key = `${prefix}/storage-check-${randomUUID()}.png`;
@@ -89,8 +180,8 @@ export async function runStorageCheck() {
         redirect: "error",
         cache: "no-store",
       });
+      if (!upload.ok) throw new StorageProbeError(await uploadFailure(upload));
       await upload.body?.cancel();
-      if (!upload.ok) throw new Error("Synthetic upload failed");
       stage = `${prefix}:metadata`;
       const metadata = await readImageMetadata(key, signal);
       if (
@@ -117,16 +208,18 @@ export async function runStorageCheck() {
       pending.delete(key);
       checked.push(prefix);
     }
-  } catch {
-    // Never return SDK errors: they can contain credential IDs or signed URLs.
+  } catch (error) {
     failed = true;
+    failure = safeFailure(error);
   } finally {
     const cleanupSignal = AbortSignal.timeout(20_000);
     for (const key of pending) {
       try {
-        if ((await deleteImageObjects([key], cleanupSignal)) === 1) pending.delete(key);
-      } catch {
-        // Remaining exact synthetic keys are explicitly reported for operator cleanup.
+        if ((await deleteImageObjects([key], cleanupSignal)) !== 1)
+          throw new Error("Cleanup incomplete");
+        pending.delete(key);
+      } catch (error) {
+        cleanupFailures.push({ key, ...safeFailure(error) });
       }
     }
     client.destroy();
@@ -137,8 +230,10 @@ export async function runStorageCheck() {
     photoTestMode: true,
     checkedPrefixes: checked,
     failedStage: failed ? stage : null,
+    failure,
     cleanupComplete: pending.size === 0,
     cleanupPendingKeys: [...pending],
+    cleanupFailures,
     browserUploadChecked: false,
     userFlowsChecked: false,
     checkedAt: new Date().toISOString(),

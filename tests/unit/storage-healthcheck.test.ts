@@ -120,6 +120,7 @@ describe("operator storage check boundary", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(response.headers.get("vary")).toContain("Authorization");
+    expect(response.headers.get("x-storage-check-version")).toBe("2");
     expect(await response.json()).toMatchObject({
       success: true,
       data: {
@@ -157,6 +158,69 @@ describe("operator storage check boundary", () => {
 });
 
 describe("synthetic storage check failure handling", () => {
+  it("reports an allowlisted AWS upload code and status, never the error XML", async () => {
+    mocks.fetch.mockResolvedValue(
+      new Response(
+        "<Error><Code>SignatureDoesNotMatch</Code><Message>test-secret-never-real</Message><AWSAccessKeyId>private-test-value</AWSAccessKeyId><StringToSign>private-signature</StringToSign></Error>",
+        { status: 403 },
+      ),
+    );
+    const { runStorageCheck } = await import("@/lib/storage/healthcheck");
+    const result = await runStorageCheck();
+    expect(result).toMatchObject({
+      status: "FAIL",
+      failure: { code: "SignatureDoesNotMatch", httpStatus: 403 },
+      cleanupComplete: true,
+    });
+    expect(JSON.stringify(result)).not.toMatch(
+      /test-secret-never-real|private-test-value|private-signature|Message|StringToSign/,
+    );
+  });
+  it.each([
+    "<Code>privateCredential123</Code>",
+    "<Error>" + "x".repeat(8200) + "<Code>AccessDenied</Code></Error>",
+    "<html>private-test-value</html>",
+  ])("bounds and sanitizes unrecognized error bodies", async (body) => {
+    mocks.fetch.mockResolvedValue(new Response(body, { status: 403 }));
+    const { runStorageCheck } = await import("@/lib/storage/healthcheck");
+    const result = await runStorageCheck();
+    expect(result.failure).toEqual({ code: "UPLOAD_HTTP_FAILURE", httpStatus: 403 });
+    expect(JSON.stringify(result)).not.toMatch(/privateCredential|private-test-value/);
+  });
+  it("separates cleanup permission failure from the upload signature failure", async () => {
+    mocks.fetch.mockResolvedValue(
+      new Response("<Error><Code>IncompleteSignature</Code></Error>", { status: 400 }),
+    );
+    const error = Object.assign(new Error("private-test-value"), {
+      name: "AccessDenied",
+      $metadata: { httpStatusCode: 403, requestId: "private-request-id" },
+    });
+    mocks.erase.mockRejectedValue(error);
+    const { runStorageCheck } = await import("@/lib/storage/healthcheck");
+    const result = await runStorageCheck();
+    expect(result).toMatchObject({
+      status: "FAIL",
+      failure: { code: "IncompleteSignature", httpStatus: 400 },
+      cleanupComplete: false,
+      cleanupFailures: [{ code: "AccessDenied", httpStatus: 403 }],
+    });
+    expect(result.cleanupFailures[0].key).toBe(result.cleanupPendingKeys[0]);
+    expect(JSON.stringify(result)).not.toMatch(/private-test-value|private-request-id/);
+  });
+  it("never reflects unknown SDK error names, messages or invalid statuses", async () => {
+    mocks.fetch.mockRejectedValue(
+      Object.assign(new Error("test-secret-never-real"), {
+        name: "private-test-value",
+        $metadata: { httpStatusCode: "private-status" },
+      }),
+    );
+    const { runStorageCheck } = await import("@/lib/storage/healthcheck");
+    const result = await runStorageCheck();
+    expect(result.failure).toEqual({ code: "UNCLASSIFIED_FAILURE", httpStatus: null });
+    expect(JSON.stringify(result)).not.toMatch(
+      /private-test-value|test-secret-never-real|private-status/,
+    );
+  });
   it("cleans up a PUT whose outcome is unknown, and reports no false pass", async () => {
     mocks.fetch.mockRejectedValue(new Error("private-test-value test-secret-never-real"));
     const { runStorageCheck } = await import("@/lib/storage/healthcheck");

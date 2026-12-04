@@ -14,6 +14,7 @@ const headers = {
   ...privateHeaders,
   Vary: "Authorization, Origin",
   "X-Content-Type-Options": "nosniff",
+  "X-Storage-Check-Version": "2",
 };
 
 export async function POST(request: Request) {
