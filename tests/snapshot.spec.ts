@@ -4,6 +4,7 @@ import { writeFileSync, unlinkSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page } from "@playwright/test";
 import { z } from "zod";
+import { consentedPhotoActor } from "./fixtures/consent-browser";
 import { milestoneSummarySchema } from "../lib/snapshot/milestone-types";
 test.use({ trace: "off" });
 const key = `daily-snapshots/snp-${randomUUID()}.jpg`;
@@ -26,7 +27,8 @@ function fixture(action: string, payloadPath?: string): unknown {
     ),
   );
 }
-test.beforeEach(async ({ context, baseURL }) => {
+test.beforeEach(async ({ page, context, baseURL }) => {
+  await consentedPhotoActor(page);
   fixturePath = `/tmp/sikin-snapshot-test-${randomUUID()}.json`;
   const state = z.object({ token: z.string() }).parse(fixture("initialize"));
   await context.addCookies([

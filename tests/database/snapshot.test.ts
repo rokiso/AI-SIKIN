@@ -24,11 +24,17 @@ import { getTodaySnapshot, issueSnapshotUpload, recordSnapshot } from "@/lib/sna
 import { POST as issueRoute } from "@/app/api/v1/snapshots/upload-url/route";
 import { POST as recordRoute } from "@/app/api/v1/snapshots/route";
 import { GET as todayRoute } from "@/app/api/v1/snapshots/today/route";
+import { POST as withdrawRoute } from "@/app/api/v1/privacy/consent/route";
+import { consentFixture } from "../fixtures/consent-data";
+let photoConsent: Awaited<ReturnType<typeof consentFixture>>;
 const db = getPrisma();
 const users = new Set<string>();
 const file = { mimeType: "image/jpeg" as const, fileSizeBytes: 10240 };
 const etag = '"0123456789abcdef0123456789abcdef"';
-beforeAll(() => assertLocalDevelopmentDatabase(getDatabaseUrl()));
+beforeAll(async () => {
+  assertLocalDevelopmentDatabase(getDatabaseUrl());
+  photoConsent = await consentFixture({ memberRecords: true });
+});
 beforeEach(() => {
   mocks.sign.mockResolvedValue("https://test-vault.invalid/signed");
   mocks.view.mockResolvedValue("https://test-vault.invalid/view");
@@ -47,10 +53,14 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
-afterAll(async () => db.$disconnect());
-async function account() {
+afterAll(async () => {
+  await photoConsent.cleanup();
+  await db.$disconnect();
+});
+async function account(agreed = true) {
   const user = await db.user.create({ data: { nickname: "스냅샷 테스트" } });
   users.add(user.id);
+  if (agreed) await photoConsent.allowFor({ userId: user.id });
   return user.id;
 }
 async function login(userId: string) {
@@ -76,6 +86,107 @@ async function receipt(userId: string, now = new Date()) {
   return { s3Key: issued.s3Key, etag, idempotencyKey: randomUUID() };
 }
 describe("KST daily snapshot lifecycle", () => {
+  it("requires current consent before signing any member upload", async () => {
+    const userId = await account(false);
+    await expect(issueSnapshotUpload(userId, file)).rejects.toMatchObject({
+      code: "CONSENT_REQUIRED",
+      status: 403,
+    });
+    expect(mocks.sign).not.toHaveBeenCalled();
+    expect(await db.snapshotUploadSession.count({ where: { userId } })).toBe(0);
+    await login(userId);
+    const response = await issueRoute(request("/api/v1/snapshots/upload-url", file));
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("CONSENT_REQUIRED");
+  });
+  it("does not reinterpret an earlier single consent as overseas consent", async () => {
+    const userId = await account(false);
+    const row = await db.userConsentHistory.create({
+      data: {
+        userId,
+        termsVersionId: photoConsent.terms.id,
+        termsVersion: photoConsent.terms.version,
+        sensitiveAgreed: true,
+        ipAddress: null,
+        ipSource: "UNAVAILABLE",
+      },
+    });
+    expect(row.overseasAgreed).toBe(false);
+    await expect(issueSnapshotUpload(userId, file)).rejects.toMatchObject({
+      code: "CONSENT_REQUIRED",
+    });
+    expect(mocks.sign).not.toHaveBeenCalled();
+    await expect(
+      db.userConsentHistory.update({ where: { id: row.id }, data: { overseasAgreed: true } }),
+    ).rejects.toThrow();
+  });
+  it("blocks new uploads and completion after explicit withdrawal, without claiming existing object deletion", async () => {
+    const userId = await account();
+    await login(userId);
+    const input = await receipt(userId);
+    const body = {
+      expectedAccountId: userId,
+      termsVersion: photoConsent.terms.version,
+      withdraw: true,
+    };
+    const route = "/api/v1/privacy/consent";
+    expect(
+      (await withdrawRoute(request(route, { ...body, expectedAccountId: randomUUID() }))).status,
+    ).toBe(409);
+    expect((await withdrawRoute(request(route, body, "https://other.test"))).status).toBe(403);
+    const response = await withdrawRoute(request(route, body));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect((await response.json()).data.status.hasValidConsent).toBe(false);
+    await expect(issueSnapshotUpload(userId, file)).rejects.toMatchObject({
+      code: "CONSENT_REQUIRED",
+    });
+    await expect(recordSnapshot(userId, input)).rejects.toMatchObject({ code: "CONSENT_REQUIRED" });
+    expect(mocks.head).not.toHaveBeenCalled();
+    expect(await db.snapshotUploadSession.count({ where: { userId } })).toBe(1);
+    expect(await db.userConsentHistory.count({ where: { userId } })).toBe(2);
+    mocks.jar.clear();
+    expect((await withdrawRoute(request(route, body))).status).toBe(401);
+  });
+  it("rechecks a changed consent version before reading or committing an uploaded photo", async () => {
+    const userId = await account();
+    const input = await receipt(userId);
+    await db.consentTermsVersion.update({
+      where: { id: photoConsent.terms.id },
+      data: { isActive: false },
+    });
+    const revised = await db.consentTermsVersion.create({
+      data: {
+        consentType: "BIOMETRIC_FACE_DATA",
+        version: `test-revision-${randomUUID().slice(0, 8)}`,
+        title: "로컬 개정 동의",
+        contentMarkdown: "검증용 동의문입니다.",
+        isActive: true,
+        enactedAt: new Date(Date.now() - 1000),
+      },
+    });
+    try {
+      await expect(recordSnapshot(userId, input)).rejects.toMatchObject({
+        code: "CONSENT_REQUIRED",
+      });
+      expect(mocks.head).not.toHaveBeenCalled();
+      expect(await db.dailySnapshot.count({ where: { userId } })).toBe(0);
+    } finally {
+      await db.consentTermsVersion.delete({ where: { id: revised.id } });
+      await db.consentTermsVersion.update({
+        where: { id: photoConsent.terms.id },
+        data: { isActive: true },
+      });
+    }
+  });
+  it("keeps member write APIs closed while the UI is in photo test mode", async () => {
+    const userId = await account();
+    await login(userId);
+    vi.stubEnv("PHOTO_TEST_MODE", "1");
+    expect((await issueRoute(request("/api/v1/snapshots/upload-url", file))).status).toBe(403);
+    expect((await recordRoute(request("/api/v1/snapshots", {}))).status).toBe(403);
+    expect(mocks.sign).not.toHaveBeenCalled();
+  });
   it("records once with explicit unmeasured guidance and returns only the member's signed image", async () => {
     const userId = await account();
     expect(await getTodaySnapshot(userId)).toEqual({ recorded: false, snapshot: null });
@@ -143,29 +254,27 @@ describe("KST daily snapshot lifecycle", () => {
     vi.stubEnv("SNAPSHOT_AI_MODEL", "test-model");
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          Response.json({
-            status: "completed",
-            output: [
-              {
-                content: [
-                  {
-                    type: "output_text",
-                    text: JSON.stringify({
-                      faceDetected: false,
-                      hydrationLevel: "BALANCED",
-                      soothingLevel: "BALANCED",
-                      sebumLevel: "BALANCED",
-                      feedbackComment: "얼굴이 보이지 않습니다.",
-                    }),
-                  },
-                ],
-              },
-            ],
-          }),
-        ),
+      vi.fn().mockResolvedValue(
+        Response.json({
+          status: "completed",
+          output: [
+            {
+              content: [
+                {
+                  type: "output_text",
+                  text: JSON.stringify({
+                    faceDetected: false,
+                    hydrationLevel: "BALANCED",
+                    soothingLevel: "BALANCED",
+                    sebumLevel: "BALANCED",
+                    feedbackComment: "얼굴이 보이지 않습니다.",
+                  }),
+                },
+              ],
+            },
+          ],
+        }),
+      ),
     );
     await expect(recordSnapshot(user, input)).rejects.toMatchObject({
       status: 400,

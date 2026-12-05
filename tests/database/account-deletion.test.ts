@@ -262,7 +262,7 @@ describe("authenticated account erasure", () => {
       ),
     ).rejects.toMatchObject({ status: 401 });
   });
-  it("rolls back all DB rows on storage failure and retries the same keys", async () => {
+  it("keeps the account and durable photo blocks on storage failure, and retries the same keys", async () => {
     const f = await fixture();
     storage.mockRejectedValueOnce(new Error("private-storage-error"));
     const res = await DELETE(request());
@@ -270,6 +270,12 @@ describe("authenticated account erasure", () => {
     expect(JSON.stringify(await res.json())).not.toContain("private-storage-error");
     expect(await db.user.findUnique({ where: { id: f.user.id } })).not.toBeNull();
     expect(res.cookies.get("app_session_token")).toBeUndefined();
+    const blocked = await db.photoDeletion.findMany({
+      where: { userId: f.user.id },
+      select: { s3Key: true, completedAt: true },
+    });
+    expect(blocked.map((row) => row.s3Key).sort()).toEqual([f.image.s3Key, f.up.s3Key].sort());
+    expect(blocked.every((row) => row.completedAt === null)).toBe(true);
     expect((await DELETE(request())).status).toBe(200);
     await captureAudit();
     expect(storage.mock.calls[0][0]).toEqual(storage.mock.calls[1][0]);
@@ -285,6 +291,7 @@ describe("authenticated account erasure", () => {
       expect(
         await db.diagnosticSession.findUnique({ where: { id: f.diagnostic.id } }),
       ).not.toBeNull();
+      expect(await db.photoDeletion.count({ where: { userId: f.user.id } })).toBeGreaterThan(0);
     } finally {
       await db.$executeRaw`ALTER TABLE deletion_audit_logs DROP CONSTRAINT IF EXISTS deletion_test_failure`;
     }

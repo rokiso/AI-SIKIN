@@ -20,6 +20,9 @@ export async function deleteAccount(userId: string, sessionToken: string) {
       "ACCOUNT_DELETION_UNAVAILABLE",
       "현재 회원 탈퇴 기능을 사용할 수 없습니다.",
     );
+  // Commit display blocks before irreversible storage work. A later storage/DB
+  // failure must not roll them back and expose remaining original photos again.
+  await blockAccountPhotos(userId, sessionToken);
   return getPrisma().$transaction(
     async (tx) => {
       // Blocks new FK-backed uploads, snapshots, consents, account links and sessions.
@@ -141,5 +144,82 @@ export async function deleteAccount(userId: string, sessionToken: string) {
       return { deleted: true as const, deletedAt: deletedAt.toISOString(), deletedImagesCount };
     },
     { timeout: 30_000, maxWait: 5_000 },
+  );
+}
+
+async function blockAccountPhotos(userId: string, sessionToken: string) {
+  await getPrisma().$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id=${userId} FOR UPDATE`;
+      if (
+        !(await tx.authSession.findFirst({
+          where: { userId, sessionToken, expiresAt: { gt: new Date() } },
+          select: { id: true },
+        }))
+      )
+        throw new AuthError(401, "UNAUTHORIZED", "인증 세션이 유효하지 않습니다.");
+      const uploads = await tx.imageUploadSession.findMany({ where: { userId } });
+      const snapshotUploads = await tx.snapshotUploadSession.findMany({ where: { userId } });
+      const snapshots = await tx.dailySnapshot.findMany({
+        where: { userId },
+        select: { id: true, s3Key: true },
+      });
+      if (
+        [...uploads, ...snapshotUploads].some(
+          (row) => row.expiresAt.getTime() + 60_000 > Date.now(),
+        )
+      )
+        throw new AuthError(
+          409,
+          "UPLOAD_LINK_STILL_VALID",
+          "최근 사진 업로드 링크가 아직 유효합니다. 업로드 후 최대 16분이 지난 뒤 다시 탈퇴해 주세요.",
+        );
+      const targets = new Map<
+        string,
+        { kind: "DIAGNOSTIC_UPLOAD" | "SNAPSHOT_UPLOAD" | "SNAPSHOT"; targetId: string }
+      >();
+      for (const row of uploads)
+        targets.set(row.s3Key, { kind: "DIAGNOSTIC_UPLOAD", targetId: row.id });
+      for (const row of snapshotUploads)
+        targets.set(row.s3Key, { kind: "SNAPSHOT_UPLOAD", targetId: row.id });
+      for (const row of snapshots) targets.set(row.s3Key, { kind: "SNAPSHOT", targetId: row.id });
+      const keys = [...targets.keys()];
+      const foreign = await Promise.all([
+        tx.imageUploadSession.count({
+          where: { s3Key: { in: keys }, OR: [{ userId: null }, { userId: { not: userId } }] },
+        }),
+        tx.snapshotUploadSession.count({ where: { s3Key: { in: keys }, userId: { not: userId } } }),
+        tx.dailySnapshot.count({ where: { s3Key: { in: keys }, userId: { not: userId } } }),
+        tx.photoDeletion.count({ where: { s3Key: { in: keys }, userId: { not: userId } } }),
+        tx.diagnosticSession.count({
+          where: {
+            uploadSessionId: { in: uploads.map((row) => row.id) },
+            OR: [{ userId: null }, { userId: { not: userId } }],
+          },
+        }),
+      ]);
+      if (foreign.some((count) => count > 0))
+        throw new AuthError(
+          409,
+          "DELETION_OWNERSHIP_CONFLICT",
+          "기록의 소유권을 확인해야 합니다. 고객 지원에 문의해 주세요.",
+        );
+      for (const [s3Key, target] of targets) {
+        // Existing per-photo scopes are never silently broadened. A failed account
+        // deletion may be retried as account deletion, or photos managed separately.
+        await tx.photoDeletion.upsert({
+          where: { s3Key },
+          create: {
+            userId,
+            s3Key,
+            kind: target.kind,
+            targetId: target.targetId,
+            scope: "PHOTO_ONLY",
+          },
+          update: {},
+        });
+      }
+    },
+    { timeout: 15000 },
   );
 }

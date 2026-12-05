@@ -4,6 +4,7 @@ export const consentSubmissionSchema = z
     consentType: z.literal("BIOMETRIC_FACE_DATA"),
     termsVersion: z.string().min(1).max(40),
     isAgreed: z.literal(true),
+    overseasAgreed: z.boolean().optional(),
   })
   .strict();
 export const consentTermsSchema = z.object({

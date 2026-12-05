@@ -188,6 +188,7 @@ model UserConsentHistory {
   termsVersionId  String?  @map("terms_version_id")
   consentType     ConsentType @default(BIOMETRIC_FACE_DATA) @map("consent_type")
   sensitiveAgreed Boolean  @map("sensitive_agreed")
+  overseasAgreed  Boolean  @default(false) @map("overseas_agreed")
   termsVersion    String   @map("terms_version")
   ipAddress       String?  @map("ip_address")
   ipSource        String   @default("UNAVAILABLE") @map("ip_source")

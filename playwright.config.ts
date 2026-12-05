@@ -54,6 +54,8 @@ export default defineConfig({
       env: {
         PORT: "3000",
         PHOTO_TEST_MODE: "0",
+        DIAGNOSTIC_PHOTOS_ENABLED: "1",
+        SNAPSHOT_AI_ENABLED: "1",
         S3_VAULT_BUCKET: "sikin-e2e-storage.invalid",
         S3_VAULT_REGION: "ap-northeast-2",
         S3_ENDPOINT: "https://snapshot-vault.invalid",

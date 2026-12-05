@@ -6,7 +6,11 @@ import { requireBiometricConsent } from "@/lib/consent/service";
 import { UploadError } from "./upload-types";
 import { getPrisma } from "@/lib/prisma";
 import { AuthError } from "@/lib/auth/response";
-import { isAiLiveEnabled, isDiagnosticFallbackStorageEnabled } from "@/lib/server-env";
+import {
+  isAiLiveEnabled,
+  isDiagnosticFallbackStorageEnabled,
+  isDiagnosticPhotoEnabled,
+} from "@/lib/server-env";
 import { callMultimodalAiWithTimeout, AiGatewayError, RetryableAiError } from "@/lib/ai/multimodal";
 import { readImageMetadata, signImageView } from "@/lib/storage/s3-vault";
 import { uploadEtagSchema, uploadFileSchema } from "./upload-validation";
@@ -97,7 +101,7 @@ export async function analyzeSession(owner: UploadOwner, input: { sessionId: str
   if (claim.kind === "completed") return completed(claim.report);
   if (claim.kind === "pending") return pending(sessionId);
 
-  let usesPhoto = isAiLiveEnabled() && Boolean(claim.upload);
+  let usesPhoto = isAiLiveEnabled() && isDiagnosticPhotoEnabled() && Boolean(claim.upload);
   let consentUnavailable = false;
   if (usesPhoto) {
     try {
@@ -122,7 +126,7 @@ export async function analyzeSession(owner: UploadOwner, input: { sessionId: str
   let reason = consentUnavailable ? "CONSENT_REQUIRED" : "NO_PHOTO";
   let auditLogId: string | undefined;
   let visualWeight = 0;
-  if (!isAiLiveEnabled()) reason = "AI_DISABLED";
+  if (!isAiLiveEnabled() || !isDiagnosticPhotoEnabled()) reason = "AI_DISABLED";
   else if (claim.upload && usesPhoto) {
     // Include storage verification in the same eight-second budget as AI inference.
     const started = performance.now();

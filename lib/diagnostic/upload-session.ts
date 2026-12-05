@@ -6,6 +6,16 @@ export { UploadError, type UploadOwner } from "./upload-types";
 import { requireBiometricConsent } from "@/lib/consent/service";
 import { uploadExtensions, uploadEtagSchema, type UploadFile } from "./upload-validation";
 import { readImageMetadata, signImageUpload } from "@/lib/storage/s3-vault";
+import { isDiagnosticPhotoEnabled } from "@/lib/server-env";
+
+function requireDiagnosticPhotos() {
+  if (!isDiagnosticPhotoEnabled())
+    throw new UploadError(
+      403,
+      "DIAGNOSTIC_PHOTOS_DISABLED",
+      "사진 분석용 업로드는 아직 열지 않았습니다. 문진 또는 회원 사진 기록을 이용해 주세요.",
+    );
+}
 
 function ownerWhere(owner: UploadOwner) {
   return owner.kind === "member"
@@ -21,6 +31,7 @@ function missingObject(): never {
 }
 
 export async function createUpload(owner: UploadOwner, file: UploadFile) {
+  requireDiagnosticPhotos();
   const id = randomUUID();
   const s3Key = `raw-faces/${id}.${uploadExtensions[file.mimeType]}`;
   let uploadUrl = "";
@@ -56,6 +67,7 @@ export async function createUpload(owner: UploadOwner, file: UploadFile) {
 }
 
 export async function completeUpload(owner: UploadOwner, id: string, etag: string) {
+  requireDiagnosticPhotos();
   const parsedEtag = uploadEtagSchema.safeParse(etag);
   if (!parsedEtag.success) missingObject();
   const canonicalEtag = parsedEtag.data;

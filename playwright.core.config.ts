@@ -25,6 +25,8 @@ export default defineConfig({
         KAKAO_CLIENT_ID: "",
         KAKAO_CLIENT_SECRET: "",
         PHOTO_TEST_MODE: "0",
+        DIAGNOSTIC_PHOTOS_ENABLED: "1",
+        SNAPSHOT_AI_ENABLED: "1",
         AI_LIVE_ENABLED: "1",
         AI_PROVIDER: "OPENAI",
         AI_API_KEY: "core-e2e-dummy-key",

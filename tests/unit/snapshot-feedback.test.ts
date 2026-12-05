@@ -6,6 +6,7 @@ vi.mock("@/lib/storage/s3-vault", () => ({
 }));
 import { generateSnapshotFeedback } from "@/lib/snapshot/feedback";
 beforeEach(() => {
+  vi.stubEnv("SNAPSHOT_AI_ENABLED", "1");
   vi.stubEnv("SNAPSHOT_AI_API_KEY", "");
   vi.stubEnv("SNAPSHOT_AI_MODEL", "");
 });
@@ -15,6 +16,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe("daily feedback source transparency", () => {
+  it("does not send photos even with configured credentials unless explicitly enabled", async () => {
+    vi.stubEnv("SNAPSHOT_AI_ENABLED", "0");
+    vi.stubEnv("SNAPSHOT_AI_API_KEY", "test-only-key");
+    vi.stubEnv("SNAPSHOT_AI_MODEL", "test-model");
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    expect(await generateSnapshotFeedback("daily-snapshots/test.jpg")).toMatchObject({
+      feedbackSource: "GENERAL_GUIDANCE",
+      conditions: null,
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
   it("does not call a provider or invent conditions when AI is unconfigured", async () => {
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
@@ -35,14 +48,12 @@ describe("daily feedback source transparency", () => {
       sebumLevel: "LOW",
       feedbackComment: "사진을 참고한 안내입니다. 보습을 챙겨주세요.",
     };
-    const fetcher = vi
-      .fn()
-      .mockResolvedValue(
-        Response.json({
-          status: "completed",
-          output: [{ content: [{ type: "output_text", text: JSON.stringify(content) }] }],
-        }),
-      );
+    const fetcher = vi.fn().mockResolvedValue(
+      Response.json({
+        status: "completed",
+        output: [{ content: [{ type: "output_text", text: JSON.stringify(content) }] }],
+      }),
+    );
     vi.stubGlobal("fetch", fetcher);
     expect(await generateSnapshotFeedback("daily-snapshots/test.jpg")).toMatchObject({
       feedbackSource: "AI",

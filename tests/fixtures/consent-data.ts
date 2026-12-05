@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { getPrisma } from "../../lib/prisma";
 import { getDatabaseUrl } from "../../lib/server-env";
 import { assertLocalDevelopmentDatabase } from "../../lib/database-development";
+import { memberPhotoPolicy } from "../../lib/privacy/member-photo-policy";
 
 // Isolated local verification only; never a real published consent policy.
-export async function consentFixture() {
+export async function consentFixture(options: { memberRecords?: boolean } = {}) {
   assertLocalDevelopmentDatabase(getDatabaseUrl());
   const db = getPrisma();
   const original = await db.consentTermsVersion.findMany({
@@ -15,7 +16,9 @@ export async function consentFixture() {
   const terms = await db.consentTermsVersion.create({
     data: {
       consentType: "BIOMETRIC_FACE_DATA",
-      version: `test-${randomUUID().slice(0, 8)}`,
+      version: options.memberRecords
+        ? memberPhotoPolicy.version
+        : `test-${randomUUID().slice(0, 8)}`,
       title: "로컬 동의 검증용 약관",
       contentMarkdown:
         "수집 항목: 테스트용 얼굴 이미지와 외관 참고 정보. 목적: 격리된 로컬 기능 검증. 보관: 검증 종료 후 테스트 기록 정리. 실제 서비스 수집 동의가 아닙니다. 거부 시 문진만 이용할 수 있습니다.",
@@ -40,6 +43,7 @@ export async function consentFixture() {
             termsVersionId: terms.id,
             termsVersion: terms.version,
             sensitiveAgreed: true,
+            overseasAgreed: true,
             ipAddress: "127.0.0.1",
             ipSource: "TRUSTED_HEADER",
           },

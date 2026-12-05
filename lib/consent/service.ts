@@ -4,6 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { UploadError, type UploadOwner } from "@/lib/diagnostic/upload-types";
 import { consentSubmissionSchema, consentTermsSchema } from "./types";
 import type { consentRequestMetadata } from "@/lib/server/getClientIp";
+import { memberPhotoPolicy } from "@/lib/privacy/member-photo-policy";
 
 const type = "BIOMETRIC_FACE_DATA" as const;
 type ConsentOwner = { kind: "member"; userId: string } | { kind: "guest"; guestDeviceId: string };
@@ -54,7 +55,11 @@ export async function getConsentStatus(owner: ConsentOwner) {
     });
     return {
       consentType: type,
-      hasValidConsent: Boolean(previous?.sensitiveAgreed && previous.termsVersionId === active.id),
+      hasValidConsent: Boolean(
+        previous?.sensitiveAgreed &&
+        previous.termsVersionId === active.id &&
+        (active.version !== memberPhotoPolicy.version || previous.overseasAgreed),
+      ),
       requiresReconsent: Boolean(
         previous?.sensitiveAgreed && previous.termsVersionId !== active.id,
       ),
@@ -69,6 +74,26 @@ export async function recordConsent(
   input: unknown,
   metadata: ReturnType<typeof consentRequestMetadata>,
 ) {
+  return writeConsentDecision(owner, input, metadata, true);
+}
+export async function withdrawPhotoConsent(
+  userId: string,
+  termsVersion: string,
+  metadata: ReturnType<typeof consentRequestMetadata>,
+) {
+  return writeConsentDecision(
+    { kind: "member", userId },
+    { consentType: type, termsVersion, isAgreed: true },
+    metadata,
+    false,
+  );
+}
+async function writeConsentDecision(
+  owner: ConsentOwner,
+  input: unknown,
+  metadata: ReturnType<typeof consentRequestMetadata>,
+  isAgreed: boolean,
+) {
   const data = consentSubmissionSchema.parse(input);
   return getPrisma().$transaction(async (tx) => {
     const key = owner.kind === "guest" ? `guest:${owner.guestDeviceId}` : `consent:${owner.userId}`;
@@ -79,6 +104,12 @@ export async function recordConsent(
         409,
         "TERMS_VERSION_MISMATCH",
         "약관 버전이 갱신되었습니다. 최신 약관을 확인한 후 다시 동의해 주세요.",
+      );
+    if (isAgreed && active.version === memberPhotoPolicy.version && !data.overseasAgreed)
+      throw new UploadError(
+        400,
+        "OVERSEAS_CONSENT_REQUIRED",
+        "국외 전송·보관 안내를 따로 확인하고 동의해 주세요.",
       );
     const count = await tx.userConsentHistory.count({
       where: { ...ownerWhere(owner), agreedAt: { gt: new Date(Date.now() - 3600000) } },
@@ -95,7 +126,8 @@ export async function recordConsent(
         termsVersionId: active.id,
         termsVersion: active.version,
         consentType: type,
-        sensitiveAgreed: true,
+        sensitiveAgreed: isAgreed,
+        overseasAgreed: isAgreed && data.overseasAgreed === true,
         ...metadata,
       },
     });
@@ -103,12 +135,16 @@ export async function recordConsent(
       consentId: row.id,
       consentType: type,
       version: row.termsVersion,
-      isAgreed: true,
+      isAgreed,
       consentedAt: row.agreedAt.toISOString(),
     };
   });
 }
-export async function requireBiometricConsent(owner: UploadOwner, tx: Prisma.TransactionClient) {
+export async function requireBiometricConsent(
+  owner: ConsentOwner,
+  tx: Prisma.TransactionClient,
+  requireOverseas = false,
+) {
   let active;
   try {
     active = await activeTerms(tx, true);
@@ -124,7 +160,11 @@ export async function requireBiometricConsent(owner: UploadOwner, tx: Prisma.Tra
     where: { ...ownerWhere(owner), consentType: type },
     orderBy: [{ agreedAt: "desc" }, { id: "desc" }],
   });
-  if (!row?.sensitiveAgreed || row.termsVersionId !== active.id)
+  if (
+    !row?.sensitiveAgreed ||
+    row.termsVersionId !== active.id ||
+    ((requireOverseas || active.version === memberPhotoPolicy.version) && !row.overseasAgreed)
+  )
     throw new UploadError(
       403,
       "CONSENT_REQUIRED",

@@ -19,12 +19,59 @@ nock.enableNetConnect(/^(localhost|127\.0\.0\.1)(:\d+)?$/);
 const objects = new Map();
 const codes = new Map();
 const tokens = new Map();
-const metrics = { uploads: 0, heads: 0, imageReads: 0, ai: 0, pkce: 0 };
+const metrics = { uploads: 0, heads: 0, imageReads: 0, ai: 0, pkce: 0, deletes: 0 };
+let deletionFailures = 0;
 const pathOf = (uri) =>
   new URL(
     typeof uri === "object" && uri !== null && "url" in uri ? uri.url : uri,
     "https://core-vault.invalid",
   ).pathname;
+nock("https://core-vault.invalid")
+  .persist()
+  .get("/sikin-core-test.invalid/")
+  .query((query) => "versioning" in query)
+  .reply(200, '<VersioningConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"/>');
+nock("https://core-vault.invalid")
+  .persist()
+  .get("/sikin-core-test.invalid/")
+  .query((query) => query["list-type"] === "2")
+  .reply((request) => {
+    const prefix = new URL(request.url).searchParams.get("prefix") ?? "";
+    const keys = [...objects.keys()]
+      .map((key) => key.replace("/sikin-core-test.invalid/", ""))
+      .filter((key) => key.startsWith(prefix));
+    return [
+      200,
+      '<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><IsTruncated>false</IsTruncated>' +
+        keys.map((key) => `<Contents><Key>${key}</Key></Contents>`).join("") +
+        "</ListBucketResult>",
+    ];
+  });
+nock("https://core-vault.invalid")
+  .persist()
+  .post("/sikin-core-test.invalid/")
+  .query((query) => "delete" in query)
+  .reply(async (request) => {
+    const xml = await request.text();
+    const keys = [...xml.matchAll(/<Key>([^<]+)<\/Key>/g)].map((match) => match[1]);
+    if (deletionFailures > 0) {
+      deletionFailures--;
+      return [
+        200,
+        '<DeleteResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">' +
+          keys.map((key) => `<Error><Key>${key}</Key><Code>AccessDenied</Code></Error>`).join("") +
+          "</DeleteResult>",
+      ];
+    }
+    for (const key of keys) objects.delete(`/sikin-core-test.invalid/${key}`);
+    metrics.deletes += keys.length;
+    return [
+      200,
+      '<DeleteResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">' +
+        keys.map((key) => `<Deleted><Key>${key}</Key></Deleted>`).join("") +
+        "</DeleteResult>",
+    ];
+  });
 nock("https://core-vault.invalid")
   .persist()
   .head(/.*/)
@@ -50,7 +97,11 @@ nock("https://core-vault.invalid")
     const obj = objects.get(pathOf(uri));
     if (!obj) return [404];
     metrics.imageReads++;
-    return [200, obj.bytes, { "Content-Type": obj.type }];
+    return [
+      200,
+      obj.bytes,
+      { "Content-Type": obj.type, "Content-Length": String(obj.bytes.length) },
+    ];
   });
 nock("https://api.openai.com")
   .persist()
@@ -119,7 +170,7 @@ const server = createServer(async (req, res) => {
   }
   if (req.url === "/metrics") {
     res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify(metrics));
+    res.end(JSON.stringify({ ...metrics, objects: objects.size }));
     return;
   }
   const chunks = [];
@@ -133,11 +184,18 @@ const server = createServer(async (req, res) => {
     chunks.push(part);
   }
   const bytes = Buffer.concat(chunks);
+  if (req.method === "POST" && req.url === "/fail-next-delete") {
+    deletionFailures = 1;
+    res.end("ready");
+    return;
+  }
   if (req.method === "POST" && req.url === "/object") {
     const path = req.headers["x-object-path"];
     if (
       typeof path !== "string" ||
-      !/^\/sikin-core-test\.invalid\/raw-faces\/[a-f0-9-]+\.jpeg$/.test(path)
+      !/^\/sikin-core-test\.invalid\/(raw-faces\/[a-f0-9-]+\.jpeg|daily-snapshots\/snp-[a-f0-9-]+\.jpg)$/.test(
+        path,
+      )
     ) {
       res.writeHead(400).end();
       return;

@@ -1,5 +1,5 @@
 import { SurveyEntry } from "@/components/diagnostic/SurveyEntry";
-import { isPhotoTestMode } from "@/lib/photo-test-mode";
+import { isDiagnosticPhotoEnabled } from "@/lib/server-env";
 import { LocalPhotoPreview } from "@/components/photo/LocalPhotoPreview";
 import { DiagnosticPhotoStep } from "@/components/diagnostic/DiagnosticPhotoStep";
 import { MedicalDisclaimerNotice } from "@/components/layout/MedicalDisclaimerNotice";
@@ -13,7 +13,7 @@ const preparations = [
 ];
 
 export default function DiagnosticPage() {
-  if (isPhotoTestMode())
+  if (!isDiagnosticPhotoEnabled())
     return (
       <div className="space-y-6 break-keep">
         <PageHeading

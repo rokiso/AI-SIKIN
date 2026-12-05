@@ -1,0 +1,26 @@
+{
+  "scope": "fresh disposable local database only",
+  "results": [
+    {
+      "case": "21 to 22 and new policy publication; existing consent preserved false overseas",
+      "pass": true
+    },
+    {
+      "case": "idempotent rerun",
+      "pass": true
+    },
+    {
+      "case": "mismatched historical checksum rolls back",
+      "pass": true
+    },
+    {
+      "case": "wrong column default fails closed",
+      "pass": true
+    },
+    {
+      "case": "published terms collision rolls back without overwrite",
+      "pass": true
+    }
+  ],
+  "productionApplied": false
+}

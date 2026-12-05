@@ -12,6 +12,7 @@ import { recordSnapshotSchema, type SnapshotView } from "./types";
 import type { z } from "zod";
 import { isSnapshotMilestonesEnabled } from "@/lib/server-env";
 import { evaluateSnapshotMilestone, milestoneSummary } from "./milestone-issuance";
+import { requireBiometricConsent } from "@/lib/consent/service";
 const extensions = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const conflict = () =>
   new AuthError(409, "ALREADY_RECORDED_TODAY", "오늘의 피부 스냅샷이 이미 기록되었습니다.");
@@ -48,19 +49,16 @@ export async function getTodaySnapshot(userId: string, now = new Date()) {
     : { recorded: false as const, snapshot: null };
 }
 export async function issueSnapshotUpload(userId: string, file: UploadFile, now = new Date()) {
-  if (
-    await getPrisma().dailySnapshot.findUnique({
-      where: { uq_user_daily_snapshot: { userId, recordDate: getKstRecordDate(now) } },
-    })
-  )
-    throw conflict();
   const date = getKstRecordDate(now);
   const recordDate = getKstDate(now);
   const id = `snp-${randomUUID()}`;
   const s3Key = `daily-snapshots/${id}.${extensions[file.mimeType]}`;
   // Fail before creating a session if storage is not configured.
-  const uploadUrl = await signImageUpload(s3Key, file, 300);
+  let uploadUrl = "";
   await getPrisma().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM users WHERE id=${userId} FOR KEY SHARE`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`consent:${userId}`},0))::text`;
+    await requireBiometricConsent({ kind: "member", userId }, tx, true);
     const lock = `snapshot:${userId}:${recordDate}`;
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock},0))::text`;
     if (
@@ -79,6 +77,7 @@ export async function issueSnapshotUpload(userId: string, file: UploadFile, now 
         "SNAPSHOT_UPLOAD_LIMIT",
         "업로드 요청이 많습니다. 1시간 후 다시 시도해주세요.",
       );
+    uploadUrl = await signImageUpload(s3Key, file, 300);
     await tx.snapshotUploadSession.create({
       data: {
         id,
@@ -101,6 +100,9 @@ export async function recordSnapshot(
   const recordDate = getKstRecordDate(now);
   return getPrisma().$transaction(
     async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id=${userId} FOR KEY SHARE`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`consent:${userId}`},0))::text`;
+      await requireBiometricConsent({ kind: "member", userId }, tx, true);
       // Adjacent KST dates can overlap while a provider call is in flight.
       // Serialize milestone-enabled recordings across days before reading history.
       if (isSnapshotMilestonesEnabled()) {

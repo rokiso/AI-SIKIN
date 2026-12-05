@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { getSnapshotAiConfiguration } from "@/lib/server-env";
+import { getSnapshotAiConfiguration, isSnapshotAiEnabled } from "@/lib/server-env";
 import { signImageView } from "@/lib/storage/s3-vault";
 const level = z.enum(["LOW", "BALANCED", "HIGH"]);
 const assessment = z
@@ -27,10 +27,12 @@ function general(unconfigured: boolean): SnapshotFeedback {
     faceDetected: null,
     feedbackSource: "GENERAL_GUIDANCE",
     conditions: null,
-    feedbackComment: `${unconfigured ? "AI 분석이 연결되지 않아" : "AI 분석을 완료하지 못해"} 사진의 피부 상태를 판정하지 않았습니다. 세안 후 보습하고 낮에는 자외선 차단제를 사용해주세요.`,
+    feedbackComment: `${unconfigured ? "AI 분석을 사용하지 않아" : "AI 분석을 완료하지 못해"} 사진의 피부 상태를 판정하지 않았습니다. 세안 후 보습하고 낮에는 자외선 차단제를 사용해주세요.`,
   };
 }
 export async function generateSnapshotFeedback(s3Key: string): Promise<SnapshotFeedback> {
+  // Configured provider keys alone must not activate external photo processing.
+  if (!isSnapshotAiEnabled()) return general(true);
   try {
     const config = getSnapshotAiConfiguration();
     if (!config) return general(true);

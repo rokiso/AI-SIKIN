@@ -48,6 +48,7 @@ export function PrivacyWorkspace({ accountId }: { accountId: string | null }) {
     lock = useRef(false),
     previewHeading = useRef<HTMLHeadingElement>(null);
   const sessionChanged = useRef(false);
+  const [withdrawConfirmed, setWithdrawConfirmed] = useState(false);
   useEffect(() => {
     if (preview) previewHeading.current?.focus();
   }, [preview]);
@@ -73,6 +74,7 @@ export function PrivacyWorkspace({ accountId }: { accountId: string | null }) {
       setPreview(null);
       setTarget(null);
       setConsent(null);
+      setWithdrawConfirmed(false);
       setConfirmed(false);
       setBlocked(true);
       setMessage("");
@@ -277,6 +279,40 @@ export function PrivacyWorkspace({ accountId }: { accountId: string | null }) {
     }
   }
   useEffect(() => () => request.current?.abort(), []);
+  async function withdrawConsent() {
+    if (!accountId || !terms || !withdrawConfirmed || lock.current || blocked) return;
+    lock.current = true;
+    setPending(true);
+    setError("");
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      const result = owner(
+        await privacyRequest(
+          "/api/v1/privacy/consent",
+          z.object({ accountId: z.string(), status: consentStatusSchema }),
+          controller.signal,
+          { expectedAccountId: accountId, termsVersion: terms.version, withdraw: true },
+        ),
+      );
+      if (!controller.signal.aborted) {
+        setConsent(result.status);
+        setWithdrawConfirmed(false);
+        setMessage(
+          result.status.hasValidConsent
+            ? "다른 창에서 다시 동의한 기록이 있어요. 현재 동의 상태를 확인해 주세요."
+            : "사진 수집 동의를 철회했어요. 새 사진을 저장하려면 다시 동의해야 해요. 기존 사진은 아래 목록에서 별도로 삭제할 수 있어요.",
+        );
+      }
+    } catch (reason) {
+      if (!controller.signal.aborted) failure(reason);
+    } finally {
+      if (!controller.signal.aborted) {
+        setPending(false);
+        lock.current = false;
+      }
+    }
+  }
   return (
     <div className="space-y-6">
       <section
@@ -311,8 +347,36 @@ export function PrivacyWorkspace({ accountId }: { accountId: string | null }) {
             </p>
             {consent?.consentedAt && (
               <p>
-                최근 동의 · {consent.consentedAt.slice(0, 10)} · 버전 {consent.consentedVersion}
+                최근 동의 이력 · {consent.consentedAt.slice(0, 10)} · 버전{" "}
+                {consent.consentedVersion}
               </p>
+            )}
+            {consent?.hasValidConsent && terms && (
+              <div className="space-y-3 rounded-xl border p-3">
+                <p>
+                  사진 수집 동의를 철회하면 새 전송 링크 발급과 기록 완료를 중단해요. 이미 발급된
+                  전송 링크는 만료 전까지 유효할 수 있어요. 기존 사진·기록은 자동으로 삭제되지
+                  않으며, 아래 목록에서 대상을 선택해 삭제하거나 회원 탈퇴로 정리할 수 있어요.
+                </p>
+                <label className="flex min-h-11 items-center gap-3">
+                  <input
+                    type="checkbox"
+                    checked={withdrawConfirmed}
+                    disabled={pending || blocked}
+                    onChange={(event) => setWithdrawConfirmed(event.target.checked)}
+                    className="h-5 w-5"
+                  />
+                  기존 사진 삭제와 범위가 다름을 확인하고 사진 수집 동의를 철회할게요
+                </label>
+                <button
+                  type="button"
+                  className="button-secondary w-full"
+                  disabled={!withdrawConfirmed || pending || blocked}
+                  onClick={() => void withdrawConsent()}
+                >
+                  {pending ? "철회 처리 중…" : "사진 수집·국외 처리 동의 철회"}
+                </button>
+              </div>
             )}
             <p>
               기존 사진 이용 동의는 문진에서 확인·진행해요. 이 화면의 삭제는 동의 철회나 약관 변경을
@@ -322,8 +386,8 @@ export function PrivacyWorkspace({ accountId }: { accountId: string | null }) {
         ) : (
           <p>동의 상태와 저장된 사진 목록은 로그인 후 본인 계정으로 확인해요.</p>
         )}
-        <Link href="/diagnostic" className="button-secondary w-full">
-          문진·사진 이용 동의 확인
+        <Link href="/snapshot#snapshot-recording" className="button-secondary w-full">
+          사진 기록·이용 동의 확인
         </Link>
       </section>
       {!accountId ? (

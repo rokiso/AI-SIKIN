@@ -47,6 +47,8 @@ import { GET as streakRoute } from "@/app/api/v1/snapshots/streak/route";
 import { GET as detailRoute } from "@/app/api/v1/snapshots/milestones/[milestoneId]/route";
 import { GET as listRoute } from "@/app/api/v1/snapshots/milestones/route";
 import { POST as recordRoute } from "@/app/api/v1/snapshots/route";
+import { consentFixture } from "../fixtures/consent-data";
+let photoConsent: Awaited<ReturnType<typeof consentFixture>>;
 const db = getPrisma(),
   users: string[] = [],
   hashes: string[] = [];
@@ -56,7 +58,10 @@ const reference = new Date("2026-12-31T03:00:00Z");
 function day(offset: number, now = reference) {
   return new Date(now.getTime() + offset * 86400000);
 }
-beforeAll(() => assertLocalDevelopmentDatabase(getDatabaseUrl()));
+beforeAll(async () => {
+  assertLocalDevelopmentDatabase(getDatabaseUrl());
+  photoConsent = await consentFixture();
+});
 beforeEach(() => {
   vi.stubEnv("SNAPSHOT_MILESTONES_ENABLED", "1");
   mocks.milestoneFailure = false;
@@ -79,10 +84,14 @@ afterEach(async () => {
   vi.resetAllMocks();
   vi.unstubAllEnvs();
 });
-afterAll(() => db.$disconnect());
+afterAll(async () => {
+  await photoConsent.cleanup();
+  await db.$disconnect();
+});
 async function account() {
   const row = await db.user.create({ data: { nickname: "마일스톤 검증" } });
   users.push(row.id);
+  await photoConsent.allowFor({ userId: row.id });
   return row.id;
 }
 async function login(userId: string) {

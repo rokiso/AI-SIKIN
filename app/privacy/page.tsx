@@ -5,6 +5,7 @@ import { PrivacyWorkspace } from "@/components/privacy/PrivacyWorkspace";
 import { AccountDeletionModal } from "@/components/mypage/AccountDeletionModal";
 import { getAppUserSession } from "@/lib/session/server";
 import { isAccountDeletionEnabled } from "@/lib/server-env";
+import { memberPhotoPolicy } from "@/lib/privacy/member-photo-policy";
 export const metadata: Metadata = {
   title: "개인정보·사진 관리",
   robots: { index: false, follow: false },
@@ -18,6 +19,28 @@ export default async function PrivacyPage() {
         title="내 사진과 기록, 내가 관리해요"
         description="어떤 정보를 남겼는지 살펴보고, 지울 대상과 남길 기록을 직접 구분해요."
       />
+      <section
+        aria-labelledby="member-photo-processing"
+        className="space-y-3 rounded-2xl border p-4 text-sm leading-relaxed"
+      >
+        <h2 id="member-photo-processing" className="text-lg font-semibold">
+          회원 사진 기록 처리 안내
+        </h2>
+        <p>운영자 · {memberPhotoPolicy.operator}</p>
+        <a className="button-secondary w-full" href={`mailto:${memberPhotoPolicy.email}`}>
+          문의 · {memberPhotoPolicy.email}
+        </a>
+        <details>
+          <summary className="min-h-12 cursor-pointer rounded-xl border p-3 font-semibold">
+            사진 보관·호주 저장·동의 거부와 삭제 범위 읽기
+          </summary>
+          <p className="mt-3 whitespace-pre-wrap">{memberPhotoPolicy.content}</p>
+        </details>
+        <p>
+          실제 사진 저장은 게시된 동의문과 본인의 동의를 확인한 뒤 이용할 수 있어요. 기기 내 체험
+          모드에서는 서버에 사진을 전송하지 않아요.
+        </p>
+      </section>
       <section
         aria-labelledby="privacy-record-kinds"
         className="space-y-3 rounded-2xl bg-surface-muted p-4 text-sm leading-relaxed"
@@ -65,8 +88,9 @@ export default async function PrivacyPage() {
         </dl>
         <p>
           사진은 비공개 저장소에서 관리하며, 이 서비스의 사진 화면은 로그인과 본인 소유권을 확인해
-          열어요. 사진 분석은 서비스 설정에 따라 외부 AI와 연결될 수 있어요. 제공받는 곳·처리
-          항목·확정된 보관 기준은 게시된 정책과 동의 원문에서 확인이 필요해요.
+          열어요. 이번 회원 사진 기록 개방에서는 외부 AI로 사진을 전송하거나 분석하지 않아요. 사진
+          원본은 호주 시드니의 AWS S3에 저장하며, 직접 삭제하거나 회원 탈퇴 처리를 마칠 때까지
+          보관해요.
         </p>
         <p>
           업로드 링크가 만료되거나 업로드 상태가 바뀌는 것만으로 사진 파일까지 삭제됐다고 안내하지

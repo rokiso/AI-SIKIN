@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoaderCircle, X } from "lucide-react";
 import { z } from "zod";
+import { memberPhotoPolicy } from "@/lib/privacy/member-photo-policy";
 import {
   consentStatusSchema,
   consentTermsSchema,
@@ -20,6 +21,7 @@ export function useBiometricConsent() {
   const [terms, setTerms] = useState<ConsentTerms | null>(null);
   const [status, setStatus] = useState<ConsentStatus | null>(null);
   const [checked, setChecked] = useState(false);
+  const [overseasChecked, setOverseasChecked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const finish = useCallback((allowed: boolean) => {
@@ -30,6 +32,7 @@ export function useBiometricConsent() {
     setChecking(false);
     setSubmitting(false);
     setChecked(false);
+    setOverseasChecked(false);
     dialog.current?.close();
     if (origin.current instanceof HTMLElement && origin.current.isConnected) origin.current.focus();
   }, []);
@@ -53,6 +56,7 @@ export function useBiometricConsent() {
       setChecking(true);
       setError("");
       setChecked(false);
+      setOverseasChecked(false);
       setTerms(null);
     }
     try {
@@ -109,6 +113,7 @@ export function useBiometricConsent() {
   }, [load]);
   async function submit() {
     if (!terms || !checked || submitting) return;
+    if (terms.version === memberPhotoPolicy.version && !overseasChecked) return;
     setSubmitting(true);
     setError("");
     const controller = new AbortController();
@@ -124,6 +129,9 @@ export function useBiometricConsent() {
           consentType: "BIOMETRIC_FACE_DATA",
           termsVersion: terms.version,
           isAgreed: true,
+          ...(terms.version === memberPhotoPolicy.version
+            ? { overseasAgreed: overseasChecked }
+            : {}),
         }),
       });
       const raw: unknown = await response.json();
@@ -224,10 +232,30 @@ export function useBiometricConsent() {
             />
             <span>[필수] 만 14세 이상이며, 위 민감정보 수집·이용 내용에 동의합니다.</span>
           </label>
+          {terms.version === memberPhotoPolicy.version && (
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 py-3 text-sm leading-relaxed">
+              <input
+                type="checkbox"
+                checked={overseasChecked}
+                onChange={(event) => setOverseasChecked(event.target.checked)}
+                disabled={submitting}
+                className="mt-1 h-5 w-5 shrink-0 accent-primary-700"
+              />
+              <span>
+                [필수] 호주 사진 저장과 미국·싱가포르 클라우드 처리를 포함한 위 국외 전송·보관
+                내용에 따로 동의합니다.
+              </span>
+            </label>
+          )}
           <button
             type="button"
             className="button-primary w-full"
-            disabled={!checked || checking || submitting}
+            disabled={
+              !checked ||
+              checking ||
+              submitting ||
+              (terms.version === memberPhotoPolicy.version && !overseasChecked)
+            }
             onClick={() => void submit()}
           >
             {submitting && (

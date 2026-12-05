@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { AuthError, privateHeaders } from "@/lib/auth/response";
 import { readSessionCookies, resolveRequestIdentity } from "@/lib/session/identity";
+import { UploadError } from "@/lib/diagnostic/upload-types";
 export async function privacyMember() {
   const identity = await resolveRequestIdentity(readSessionCookies(await cookies()));
   if (identity.kind !== "member")
@@ -15,7 +16,7 @@ export async function privacyMember() {
 }
 export function privacyFailure(error: unknown) {
   unstable_rethrow(error);
-  if (error instanceof AuthError)
+  if (error instanceof AuthError || error instanceof UploadError)
     return Response.json(
       { success: false, error: { code: error.code, message: error.message } },
       { status: error.status, headers: privateHeaders },

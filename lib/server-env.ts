@@ -1,6 +1,15 @@
 import "server-only";
 import { z } from "zod";
 import { AiConfigurationError } from "@/lib/ai/errors";
+import { isPhotoTestMode } from "@/lib/photo-test-mode";
+
+// Member photo records and diagnostic/AI photos are separate releases.
+export function isDiagnosticPhotoEnabled(): boolean {
+  return !isPhotoTestMode() && process.env.DIAGNOSTIC_PHOTOS_ENABLED === "1";
+}
+export function isSnapshotAiEnabled(): boolean {
+  return process.env.SNAPSHOT_AI_ENABLED === "1";
+}
 
 const databaseUrlSchema = z.url({ protocol: /^postgres(?:ql)?$/ });
 

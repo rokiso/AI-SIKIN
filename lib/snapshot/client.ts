@@ -13,6 +13,9 @@ export class SnapshotClientError extends Error {
   }
 }
 const messages: Record<string, string> = {
+  CONSENT_REQUIRED:
+    "사진 수집 동의가 필요하거나 변경됐어요. 다시 시도해 최신 안내를 확인해 주세요.",
+  SNAPSHOT_PHOTOS_DISABLED: "현재 사진 저장 기능은 준비 중입니다. 기기 내 체험을 이용해 주세요.",
   FACE_NOT_DETECTED: "얼굴이 잘 인식되지 않았습니다. 밝은 곳에서 정면 사진을 다시 선택해주세요.",
   SESSION_REQUIRED: "로그인이 만료되었어요. 마이페이지에서 다시 로그인해주세요.",
   ALREADY_RECORDED_TODAY: "오늘의 피부 스냅샷이 이미 기록되었습니다.",

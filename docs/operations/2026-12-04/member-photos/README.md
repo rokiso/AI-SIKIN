@@ -1,0 +1,11 @@
+# Member photo release plan
+
+This is a prepared plan, not evidence of production application. Operator: 김시형; contact: tlgud419@naver.com. Scope: logged-in member records only, no external AI. Retention: until user-selected deletion or completed account withdrawal. Photo storage: AWS S3 Sydney. Current processing region observed in Vercel response: iad1 (US). Neon project region: Singapore, as confirmed in the operator's project screen. Review the exact published copy in consent.md before applying.
+
+1. Keep Production PHOTO_TEST_MODE=1. Apply all of apply-main.sql in Neon main/neondb. It requires matching 21/22 migration hashes, has an additive false-by-default consent field, and checks existing row counts and consent facts. The entire DO block rolls back on mismatch. Never reset the database or rewrite an applied migration.
+2. Confirm 22 completed, 0 unfinished, and the active policy version member-photos-2026-12-04-v1. This publication does not consent on behalf of any member. Existing consent is not retroactively converted to overseas consent.
+3. Deploy the verified code. Set PHOTO_TEST_MODE=0 and ACCOUNT_DELETION_ENABLED=1 in Production. Keep DIAGNOSTIC_PHOTOS_ENABLED=0, SNAPSHOT_AI_ENABLED=0, and all operational healthcheck tokens unset. Redeploy. Do not publish this release with diagnostic or external AI photo processing enabled.
+4. Verify member photo entry is available only after login, the two consent checkboxes start clear, guest diagnostic photo collection stays disabled, public terms are exact, and user-specific photo endpoints are private/no-store. Use synthetic fixtures for verification; do not upload a real user's face as a test.
+5. On release failure set PHOTO_TEST_MODE=1 and redeploy; preserve photos, consent facts and deletion tombstones. Never undo this migration by dropping the consent field. A still-valid upload link can remain usable until expiry, so deletion and account withdrawal must report the wait and retain safe retry state.
+
+Storage PUT/GET/permanent deletion were separately verified on the live bucket. CORS live preflight allows https://miruvia.vercel.app and rejects an unrelated origin. Local automated verification is recorded separately and must not be described as a real member production upload.

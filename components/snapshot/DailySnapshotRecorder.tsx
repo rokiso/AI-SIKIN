@@ -16,16 +16,20 @@ import type { SnapshotView } from "@/lib/snapshot/types";
 import { TodayFeedbackCard } from "./TodayFeedbackCard";
 import { StreakBadge } from "./StreakBadge";
 import type { MilestoneSummary } from "@/lib/snapshot/milestone-types";
+import { useBiometricConsent } from "@/components/consent/BiometricConsentModal";
 export function DailySnapshotRecorder({
   initialSnapshot,
   initialError = false,
   milestonesEnabled = false,
+  photoAnalysisEnabled = false,
 }: {
   initialSnapshot: SnapshotView | null;
   initialError?: boolean;
   milestonesEnabled?: boolean;
+  photoAnalysisEnabled?: boolean;
 }) {
   const router = useRouter();
+  const consent = useBiometricConsent();
   const { setBusy } = useUploadActivity();
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const [milestone, setMilestone] = useState<MilestoneSummary | null>(null);
@@ -82,11 +86,16 @@ export function DailySnapshotRecorder({
     };
   }, [cameraOpen, closeCamera]);
   async function openCamera() {
-    if (opening || pending || stream.current) return;
+    if (opening || pending || consent.checking || stream.current) return;
     setFailure("");
-    setOpening(true);
     const version = ++cameraVersion.current;
     try {
+      if (!(await consent.requestConsent())) {
+        if (version === cameraVersion.current) setOpening(false);
+        return;
+      }
+      if (version !== cameraVersion.current) return;
+      setOpening(true);
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("Unavailable");
       const result = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user" },
@@ -147,12 +156,17 @@ export function DailySnapshotRecorder({
     closeCamera();
     const controller = new AbortController();
     work.current = controller;
-    setPending(true);
-    setBusy(true);
     setFailure("");
     setProgress(null);
     setMessage("사진을 최적화하고 있어요.");
     try {
+      if (!(await consent.requestConsent())) {
+        if (work.current === controller) discard();
+        return;
+      }
+      if (work.current !== controller) return;
+      setPending(true);
+      setBusy(true);
       let processed = image.current;
       if (!processed) {
         processed = await preprocessAlbumImage(file, controller.signal);
@@ -227,6 +241,12 @@ export function DailySnapshotRecorder({
   }
   async function capture() {
     if (!video.current || pending) return;
+    const consentVersion = cameraVersion.current;
+    if (!(await consent.requestConsent())) {
+      closeCamera();
+      return;
+    }
+    if (consentVersion !== cameraVersion.current || !video.current) return;
     const source = video.current;
     if (!source.videoWidth || !source.videoHeight) {
       setFailure("카메라가 준비되지 않았어요. 잠시 후 다시 시도해주세요.");
@@ -263,6 +283,7 @@ export function DailySnapshotRecorder({
   }
   return (
     <div className="space-y-5">
+      {consent.modal}
       {milestonesEnabled && (
         <StreakBadge
           key={snapshot?.id ?? "new-snapshot"}
@@ -289,6 +310,11 @@ export function DailySnapshotRecorder({
           <p className="text-sm leading-relaxed text-neutral-600">
             얼굴 정면이 잘 보이도록 밝은 조명에서 촬영해주세요. JPG·PNG·WebP, 10KB~10MB를 지원해요.
             하루 한 번, 한국 시간 기준으로 기록합니다.
+          </p>
+          <p className="text-sm leading-relaxed text-neutral-600">
+            {photoAnalysisEnabled
+              ? "사진 참고 분석을 사용하는 설정이에요. 동의한 처리 범위와 실제 기록 안내를 확인해 주세요."
+              : "사진은 로그인한 내 계정에 저장되며 외부 AI 분석 없이 기록합니다. 사진만으로 피부 상태나 개선 여부를 판정하지 않아요."}
           </p>
           {cameraOpen && (
             <div className="space-y-3">
@@ -334,7 +360,7 @@ export function DailySnapshotRecorder({
           )}
           <button
             type="button"
-            disabled={pending || opening}
+            disabled={pending || opening || consent.checking}
             className="button-secondary w-full"
             onClick={() => void openCamera()}
           >
@@ -342,7 +368,7 @@ export function DailySnapshotRecorder({
           </button>
           <button
             type="button"
-            disabled={pending || opening}
+            disabled={pending || opening || consent.checking}
             className="button-primary w-full"
             onClick={() => fileInput.current?.click()}
           >
