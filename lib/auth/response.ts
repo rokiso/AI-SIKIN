@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
+import { OAuthConfigurationError } from "@/lib/server-env";
 export class AuthError extends Error {
   constructor(
     public status: number,
@@ -19,6 +20,20 @@ export const sessionCookieOptions = {
 };
 export function authFailure(error: unknown) {
   unstable_rethrow(error);
+  if (error instanceof OAuthConfigurationError) {
+    // Report fixed environment field names only, never their values or URLs.
+    return NextResponse.json(
+      {
+        success: false,
+        error: {
+          code: "OAUTH_CONFIGURATION_UNAVAILABLE",
+          message: "로그인 설정을 확인하고 있습니다. 잠시 후 다시 시도해 주세요.",
+          fields: error.invalidFields,
+        },
+      },
+      { status: 503, headers: privateHeaders },
+    );
+  }
   if (error instanceof AuthError)
     return NextResponse.json(
       { success: false, error: { code: error.code, message: error.message } },
