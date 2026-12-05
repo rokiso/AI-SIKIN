@@ -33,6 +33,7 @@ export default defineConfig({
         AWS_ACCESS_KEY_ID: "core-e2e-dummy",
         AWS_SECRET_ACCESS_KEY: "core-e2e-dummy-secret",
         ACCOUNT_DELETION_ENABLED: "1",
+        CRON_SECRET: "member-photo-local-only-scheduler-secret-64-characters-not-production",
         PROCEDURE_CATALOG_SOURCE: "published",
         SNAPSHOT_MILESTONES_ENABLED: "0",
         CONSENT_TRUSTED_IP_HEADER: "",

@@ -28,6 +28,7 @@ import { POST as PREVIEW } from "@/app/api/v1/privacy/photos/preview/route";
 import { GET as IMAGE } from "@/app/api/v1/privacy/photos/[id]/image/route";
 import { GET as CONSENT } from "@/app/api/v1/privacy/consent/route";
 import { snapshotExcerpt } from "@/lib/consultation/excerpts";
+import { processPhotoDeletionQueue, requestPhotoDeletion } from "@/lib/privacy/deletion-queue";
 const db = getPrisma(),
   users: string[] = [];
 beforeAll(() => assertLocalDevelopmentDatabase(getDatabaseUrl()));
@@ -80,6 +81,71 @@ function req(body?: unknown, path = "", origin = "https://miruvia.test") {
 }
 const target = (id: string) => ({ kind: "SNAPSHOT" as const, id });
 describe("privacy deletion with a durable visibility tombstone", () => {
+  it("accepts one request during a valid PUT, then automatically deletes only the owner's confirmed scope", async () => {
+    const owner = await account(),
+      other = await account();
+    const row = await photo(owner),
+      foreign = await photo(other);
+    const upload = await db.snapshotUploadSession.create({
+      data: {
+        id: "snp-" + randomUUID(),
+        userId: owner,
+        s3Key: row.s3Key,
+        mimeType: "image/jpeg",
+        fileSizeBytes: 100000,
+        recordDate: row.recordDate,
+        expiresAt: new Date(Date.now() + 60000),
+      },
+    });
+    const p = await previewPhoto(owner, target(row.id), "PHOTO_AND_RECORD");
+    await login(owner);
+    const response = await POST(
+      req({
+        type: "delete",
+        expectedAccountId: owner,
+        target: target(row.id),
+        scope: "PHOTO_AND_RECORD",
+        confirmationToken: p.confirmationToken,
+        confirmedScope: true,
+      }),
+    );
+    expect(response.status).toBe(202);
+    expect((await response.json()).data.deleted).toBe(false);
+    expect(await isPhotoBlocked(row.s3Key)).toBe(true);
+    expect((await photoInventory(owner, "SNAPSHOT", null)).jobs[0].retryAfter).not.toBeNull();
+    expect(await processPhotoDeletionQueue(owner)).toEqual({ completed: 0, failed: 0 });
+    expect(state.erase).not.toHaveBeenCalled();
+    await db.snapshotUploadSession.update({
+      where: { id: upload.id },
+      data: { expiresAt: new Date(Date.now() - 61000) },
+    });
+    expect(await processPhotoDeletionQueue(other)).toEqual({ completed: 0, failed: 0 });
+    expect(await processPhotoDeletionQueue(owner)).toEqual({ completed: 1, failed: 0 });
+    expect(await db.dailySnapshot.findUnique({ where: { id: row.id } })).toBeNull();
+    expect(await db.dailySnapshot.findUnique({ where: { id: foreign.id } })).not.toBeNull();
+    expect(await processPhotoDeletionQueue(owner)).toEqual({ completed: 0, failed: 0 });
+    expect(state.erase).toHaveBeenCalledTimes(1);
+  });
+  it("scheduled processing retries an S3 failure and preserves a photo-only scope and unrelated unrequested photos", async () => {
+    const owner = await account(),
+      row = await photo(owner),
+      untouched = await photo(owner, "2026-12-02");
+    const p = await previewPhoto(owner, target(row.id), "PHOTO_ONLY");
+    state.erase.mockRejectedValueOnce(new Error("synthetic storage failure"));
+    const receipt = await requestPhotoDeletion(owner, {
+      type: "delete",
+      target: target(row.id),
+      scope: "PHOTO_ONLY",
+      confirmationToken: p.confirmationToken,
+    });
+    expect(receipt.deleted).toBe(false);
+    expect(await isPhotoBlocked(row.s3Key)).toBe(true);
+    expect(await processPhotoDeletionQueue()).toEqual({ completed: 1, failed: 0 });
+    const saved = await db.photoDeletion.findFirstOrThrow({ where: { userId: owner } });
+    expect(saved.completedAt).not.toBeNull();
+    expect(saved.scope).toBe("PHOTO_ONLY");
+    expect(await db.dailySnapshot.count({ where: { id: { in: [row.id, untouched.id] } } })).toBe(2);
+  });
   it("lists only owned metadata with live image authorization and no keys or signed URLs", async () => {
     const owner = await account(),
       other = await account(),

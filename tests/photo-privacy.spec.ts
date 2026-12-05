@@ -50,7 +50,7 @@ async function login(context: BrowserContext, baseURL: string | undefined, token
 }
 async function open(page: Page) {
   await page.goto("/privacy");
-  await expect(page.getByRole("heading", { name: "내 사진과 기록, 내가 관리해요" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "사진 관리", exact: true })).toBeVisible();
 }
 async function select(page: Page) {
   const radio = page.getByRole("radio", { name: new RegExp(fixture.photoId.slice(-6)) });
@@ -61,8 +61,8 @@ async function select(page: Page) {
 }
 async function preview(page: Page) {
   await page.bringToFront();
-  await page.getByRole("button", { name: "선택한 대상의 삭제 범위 확인" }).click();
-  await expect(page.getByRole("heading", { name: "삭제 전 실제 범위 확인" })).toBeFocused();
+  await page.getByRole("button", { name: "삭제하기" }).click();
+  await expect(page.getByRole("heading", { name: "이 사진을 삭제할까요?" })).toBeFocused();
 }
 async function layout(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -73,7 +73,7 @@ async function layout(page: Page) {
         nodes
           .filter((n) => n.getClientRects().length && !n.classList.contains("sr-only"))
           .filter((n) => {
-            const b = n.getBoundingClientRect();
+            const b = (n.matches("input") ? (n.closest("label") ?? n) : n).getBoundingClientRect();
             return b.width < 44 || b.height < 44;
           })
           .map((n) => n.tagName),
@@ -97,34 +97,33 @@ for (const width of [320, 1280])
     await login(context, baseURL);
     await open(page);
     await select(page);
-    await expect(page.getByRole("button", { name: "확인한 범위로 삭제 요청" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "삭제 요청하기" })).toHaveCount(0);
     await preview(page);
-    const scope = page.getByRole("region", { name: "삭제 전 실제 범위 확인" });
+    const scope = page.getByRole("region", { name: "이 사진을 삭제할까요?" });
     await expect(scope).toContainText("사진 원본만 삭제");
-    await expect(scope).toContainText("연결된 일일 기록·문진/분석 기록 1개");
+    await scope.locator("summary").click();
+    await expect(scope).toContainText("연결 기록 1개는 남겨요");
     await expect(scope).toContainText("텍스트 1개");
-    await expect(scope).toContainText("루틴 제품·사용 체크");
-    await expect(page.getByRole("button", { name: "확인한 범위로 삭제 요청" })).toBeDisabled();
+    await expect(scope).toContainText("루틴·느낌 메모");
+    await expect(page.getByRole("button", { name: "삭제 요청하기" })).toBeDisabled();
     await layout(page);
     let deletes = 0;
     page.on("request", (r) => {
       if (r.method() === "POST" && new URL(r.url()).pathname === "/api/v1/privacy/photos")
         deletes++;
     });
-    await page.getByRole("button", { name: "삭제 취소", exact: true }).click();
+    await page.getByRole("button", { name: "취소", exact: true }).click();
     expect(deletes).toBe(0);
     await preview(page);
-    await page
-      .getByRole("checkbox", { name: "선택한 대상과 삭제·유지되는 범위를 확인했어요" })
-      .check();
-    await page.getByRole("button", { name: "확인한 범위로 삭제 요청" }).click();
-    await expect(page.locator("main").getByRole("alert")).toContainText("삭제가 완료되지 않았어요");
-    await expect(page.getByRole("region", { name: "대기 중인 삭제" })).toContainText(
-      fixture.photoId.slice(-6),
+    await page.getByRole("checkbox", { name: "선택한 삭제 범위를 확인했어요" }).check();
+    await page.getByRole("button", { name: "삭제 요청하기" }).click();
+    await expect(page.getByRole("heading", { name: /삭제 예약됨/ })).toBeVisible();
+    await expect(page.getByRole("region", { name: /삭제 예약됨/ })).toContainText(
+      "남은 처리는 자동으로 마무리해요",
     );
     await expect(
       page.getByRole("radio", { name: new RegExp(fixture.photoId.slice(-6)) }),
-    ).toBeDisabled();
+    ).toHaveCount(0);
     expect(
       (
         await context.request.get(`${baseURL}/api/v1/privacy/photos/${fixture.photoId}/image`)
@@ -136,11 +135,10 @@ for (const width of [320, 1280])
     expect(raw).not.toMatch(/s3Key|X-Amz|daily-snapshots|다른 계정/);
     const before = await (await context.request.get(`${baseURL}/api/v1/consultation`)).json();
     expect(before.data.note.fields.questions).toBe("상담 노트에 남길 질문");
-    page.once("dialog", (d) => d.accept());
-    await page.getByRole("button", { name: "이 범위의 삭제 다시 시도" }).click();
-    await expect(page.locator("main").getByRole("alert")).toContainText("삭제가 완료되지 않았어요");
-    await page.getByRole("button", { name: "목록과 처리 상태 다시 확인" }).click();
-    await expect(page.getByRole("region", { name: "대기 중인 삭제" })).toContainText(
+    await page.locator("summary").filter({ hasText: "처리 일정과 삭제 범위" }).click();
+    await expect(page.getByRole("button", { name: "이 범위의 삭제 다시 시도" })).toHaveCount(0);
+    await page.getByRole("button", { name: "새로고침" }).click();
+    await expect(page.getByRole("region", { name: /삭제 예약됨/ })).toContainText(
       "사진 원본만 삭제",
     );
     await layout(page);
@@ -161,7 +159,7 @@ test("guest information is honest and entry links work without private inventory
   await expect(
     page.getByRole("heading", { name: "내 사진 관리는 로그인 후 이용해요" }),
   ).toBeVisible();
-  await expect(page.locator("main")).toContainText("확정된 보관 기간");
+  await expect(page.locator("main")).toContainText("로그인 후 이용해요");
   await expect(page.getByRole("radio")).toHaveCount(0);
   expect(reads).toEqual([]);
   await layout(page);
@@ -181,8 +179,8 @@ test("broader scope is separately previewed and completion is shown only for an 
   await select(page);
   await page.getByRole("radio", { name: "사진과 연결된 기록 함께 삭제", exact: true }).check();
   await preview(page);
-  await expect(page.getByRole("region", { name: "삭제 전 실제 범위 확인" })).toContainText(
-    "기록 1개도 삭제해요",
+  await expect(page.getByRole("region", { name: "이 사진을 삭제할까요?" })).toContainText(
+    "사진과 연결 기록 1개를 함께 지워요.",
   );
   let finished = false;
   await page.route("**/api/v1/privacy/photos", async (r) => {
@@ -196,15 +194,10 @@ test("broader scope is separately previewed and completion is shown only for an 
       });
     } else await r.continue();
   });
-  await page
-    .getByRole("checkbox", { name: "선택한 대상과 삭제·유지되는 범위를 확인했어요" })
-    .check();
-  await page.getByRole("button", { name: "확인한 범위로 삭제 요청" }).click();
+  await page.getByRole("checkbox", { name: "선택한 삭제 범위를 확인했어요" }).check();
+  await page.getByRole("button", { name: "삭제 요청하기" }).click();
   await expect(
-    page
-      .locator("main")
-      .getByRole("status")
-      .filter({ hasText: "저장소 삭제와 기록 처리가 완료됐어요" }),
+    page.locator("main").getByRole("status").filter({ hasText: "선택한 사진의 삭제가 완료됐어요" }),
   ).toBeVisible();
   expect(finished).toBe(true);
 });
@@ -225,18 +218,18 @@ test("read and uncertain-write failures never become successful deletion or an e
   );
   await open(page);
   await expect(page.locator("main").getByRole("alert")).toContainText("내 목록 확인 실패");
-  await expect(page.getByText("이 목록에 저장된 사진이 없어요.", { exact: false })).toHaveCount(0);
+  await expect(page.getByText("저장된 사진이 없어요.", { exact: false })).toHaveCount(0);
   await page.unroute("**/api/v1/privacy/photos?*");
-  await page.getByRole("button", { name: "목록과 처리 상태 다시 확인" }).click();
+  await page.getByRole("button", { name: "새로고침" }).click();
   await select(page);
   await preview(page);
   await page.route("**/api/v1/privacy/photos", (r) => r.abort());
   await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "확인한 범위로 삭제 요청" }).click();
+  await page.getByRole("button", { name: "삭제 요청하기" }).click();
   await expect(page.locator("main").getByRole("alert")).toContainText(
     "처리 결과를 확인하지 못했어요",
   );
-  await expect(page.locator("main")).not.toContainText("저장소 삭제와 기록 처리가 완료됐어요");
+  await expect(page.locator("main")).not.toContainText("선택한 사진의 삭제가 완료됐어요");
 });
 test("foreign targets, changed actors and expired sessions cannot expose or erase records", async ({
   page,
@@ -256,7 +249,7 @@ test("foreign targets, changed actors and expired sessions cannot expose or eras
   });
   expect(foreign.status()).toBe(404);
   await login(context, baseURL, fixture.otherToken);
-  await page.getByRole("button", { name: "선택한 대상의 삭제 범위 확인" }).click();
+  await page.getByRole("button", { name: "삭제하기" }).click();
   await expect(page.locator("main").getByRole("alert")).toContainText("로그인 계정이 바뀌었어요");
   await expect(
     page.getByRole("radio", { name: new RegExp(fixture.photoId.slice(-6)) }),
@@ -265,7 +258,7 @@ test("foreign targets, changed actors and expired sessions cannot expose or eras
   await page.reload();
   await select(page);
   await login(context, baseURL, fixture.expiredToken);
-  await page.getByRole("button", { name: "선택한 대상의 삭제 범위 확인" }).click();
+  await page.getByRole("button", { name: "삭제하기" }).click();
   await expect(page.locator("main").getByRole("alert")).toContainText("로그인 후");
   await expect(
     page.getByRole("radio", { name: new RegExp(fixture.photoId.slice(-6)) }),
@@ -287,6 +280,7 @@ test("logout removes both tabs' private views and back navigation cannot restore
   await expect(
     second.getByRole("radio", { name: new RegExp(fixture.photoId.slice(-6)) }),
   ).toBeVisible();
+  await page.goto("/mypage");
   await page.getByRole("button", { name: "로그아웃", exact: true }).click();
   await expect(page).toHaveURL(/\/mypage$/);
   await expect(second).toHaveURL(/\/mypage$/);
@@ -329,8 +323,8 @@ test("deletion hides an already open photo in another tab without dropping an un
     .fill("다른 탭에서 작성 중인 질문");
   await preview(page);
   await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "확인한 범위로 삭제 요청" }).click();
-  await expect(page.locator("main").getByRole("alert")).toContainText("삭제가 완료되지 않았어요");
+  await page.getByRole("button", { name: "삭제 요청하기" }).click();
+  await expect(page.getByRole("heading", { name: /삭제 예약됨/ })).toBeVisible();
   await expect(image).toHaveCount(0);
   await expect(
     review.getByText("사진 정보가 변경되어 표시를 멈췄어요.", { exact: false }),
@@ -389,7 +383,7 @@ test("a late consent response cannot refill private state after an account chang
   await select(page);
   await started;
   await login(context, baseURL, fixture.otherToken);
-  await page.getByRole("button", { name: "선택한 대상의 삭제 범위 확인" }).click();
+  await page.getByRole("button", { name: "삭제하기" }).click();
   await expect(page.locator("main").getByRole("alert")).toContainText("로그인 계정이 바뀌었어요");
   const delivered = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/v1/privacy/consent",

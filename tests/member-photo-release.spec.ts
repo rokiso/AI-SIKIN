@@ -167,25 +167,52 @@ for (const width of [320, 1280])
     await page.goto("/privacy");
     await expect(page.getByRole("radio", { name: new RegExp(id.slice(-6)) })).toBeEnabled();
     await page.getByRole("radio", { name: new RegExp(id.slice(-6)) }).check();
-    await page.getByRole("button", { name: "선택한 대상의 삭제 범위 확인" }).click();
-    await expect(page.getByRole("heading", { name: "삭제 전 실제 범위 확인" })).toBeFocused();
-    await page
-      .getByRole("checkbox", { name: "선택한 대상과 삭제·유지되는 범위를 확인했어요" })
-      .check();
-    await page.getByRole("button", { name: "확인한 범위로 삭제 요청" }).click();
-    // A still-valid PUT cannot be called erased. The durable block already applies.
-    await expect(page.getByRole("button", { name: "이 범위의 삭제 다시 시도" })).toBeEnabled();
+    await page.getByRole("button", { name: "삭제하기" }).click();
+    await expect(page.getByRole("heading", { name: "이 사진을 삭제할까요?" })).toBeFocused();
+    await page.getByRole("checkbox", { name: "선택한 삭제 범위를 확인했어요" }).check();
+    await page.getByRole("button", { name: "삭제 요청하기" }).click();
+    // A valid PUT is queued, never falsely called erased. No second user action.
+    await expect(page.getByRole("heading", { name: /삭제 예약됨/ })).toBeVisible();
     expect((await context.request.get(photoUrl)).status()).toBe(410);
+    await page.screenshot({
+      path: info.outputPath(`member-photo-queued-${width}.png`),
+      fullPage: true,
+    });
     fixture("expire-photo-links");
     await page.request.post("http://127.0.0.1:3101/fail-next-delete");
-    page.once("dialog", (d) => d.accept());
-    await page.getByRole("button", { name: "이 범위의 삭제 다시 시도" }).click();
-    await expect(page.locator("main").getByRole("alert")).toContainText("삭제가 완료되지 않았어요");
-    expect((await context.request.get(photoUrl)).status()).toBe(410);
-    page.once("dialog", (d) => d.accept());
-    await page.getByRole("button", { name: "이 범위의 삭제 다시 시도" }).click();
-    await expect(page.getByRole("button", { name: "이 범위의 삭제 다시 시도" })).toHaveCount(0);
-    await expect(page.getByText("대기 중인 삭제 요청이 없어요.")).toBeVisible();
+    if (width === 320) {
+      const firstRun = await page.waitForResponse(
+        async (r) =>
+          r.url().endsWith("/api/v1/privacy/photos") &&
+          r.request().method() === "POST" &&
+          r.request().postDataJSON().type === "process",
+        { timeout: 20000 },
+      );
+      expect((await firstRun.json()).data).toMatchObject({ completed: 0, failed: 1 });
+      expect((await context.request.get(photoUrl)).status()).toBe(410);
+      await expect(page.getByRole("heading", { name: /삭제 예약됨/ })).toHaveCount(0, {
+        timeout: 25000,
+      });
+      await expect(page.getByRole("status").filter({ hasText: "삭제가 완료됐어요" })).toBeVisible();
+    } else {
+      // The authenticated server scheduler completes the exact queued scope
+      // even after the user closes the page. No browser session is the worker.
+      await page.close();
+      const cronUrl = `${base}/api/cron/photo-deletions`;
+      expect((await context.request.get(cronUrl)).status()).toBe(401);
+      const cronHeaders = {
+        authorization:
+          "Bearer member-photo-local-only-scheduler-secret-64-characters-not-production",
+      };
+      const failed = await context.request.get(cronUrl, { headers: cronHeaders });
+      expect((await failed.json()).data).toEqual({ completed: 0, failed: 1 });
+      expect((await context.request.get(photoUrl)).status()).toBe(410);
+      const complete = await context.request.get(cronUrl, { headers: cronHeaders });
+      expect((await complete.json()).data).toEqual({ completed: 1, failed: 0 });
+      page = await context.newPage();
+      await page.goto("/privacy");
+      await expect(page.getByRole("heading", { name: /삭제 예약됨/ })).toHaveCount(0);
+    }
     expect((await context.request.get(photoUrl)).status()).toBe(410);
     expect((await (await page.request.get("http://127.0.0.1:3101/metrics")).json()).ai).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
@@ -202,6 +229,7 @@ for (const width of [320, 1280])
       path: info.outputPath(`member-photo-deleted-${width}.png`),
       fullPage: true,
     });
+    await page.locator("summary").filter({ hasText: "사진 이용 동의 관리" }).click();
     await page
       .getByRole("checkbox", {
         name: "기존 사진 삭제와 범위가 다름을 확인하고 사진 수집 동의를 철회할게요",

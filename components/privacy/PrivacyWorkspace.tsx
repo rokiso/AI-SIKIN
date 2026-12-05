@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { z } from "zod";
-import { SocialAuthModal, LogoutButton } from "@/components/auth/SocialAuthModal";
+import { SocialAuthModal } from "@/components/auth/SocialAuthModal";
 import {
   consentStatusSchema,
   consentTermsSchema,
@@ -26,7 +26,13 @@ const scopes = {
   PHOTO_ONLY: "사진 원본만 삭제",
   PHOTO_AND_RECORD: "사진과 연결된 기록 함께 삭제",
 } as const;
-export function PrivacyWorkspace({ accountId }: { accountId: string | null }) {
+export function PrivacyWorkspace({
+  accountId,
+  scheduledDeletion = false,
+}: {
+  accountId: string | null;
+  scheduledDeletion?: boolean;
+}) {
   const [kind, setKind] = useState<PhotoTarget["kind"]>("SNAPSHOT"),
     [data, setData] = useState<Inventory | null>(null),
     [error, setError] = useState(""),
@@ -48,10 +54,19 @@ export function PrivacyWorkspace({ accountId }: { accountId: string | null }) {
     lock = useRef(false),
     previewHeading = useRef<HTMLHeadingElement>(null);
   const sessionChanged = useRef(false);
+  const focusResult = useRef(false);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  const resultMessage = useRef<HTMLParagraphElement>(null);
   const [withdrawConfirmed, setWithdrawConfirmed] = useState(false);
   useEffect(() => {
     if (preview) previewHeading.current?.focus();
   }, [preview]);
+  useEffect(() => {
+    if (!pending && focusResult.current) {
+      focusResult.current = false;
+      (resultHeading.current ?? resultMessage.current)?.focus();
+    }
+  }, [pending]);
   const owner = useCallback(
     <T extends { accountId: string }>(value: T) => {
       if (sessionChanged.current || value.accountId !== accountId)
@@ -214,6 +229,7 @@ export function PrivacyWorkspace({ accountId }: { accountId: string | null }) {
     )
       return;
     lock.current = true;
+    focusResult.current = true;
     setPending(true);
     setError("");
     setMessage("");
@@ -230,10 +246,15 @@ export function PrivacyWorkspace({ accountId }: { accountId: string | null }) {
             confirmationToken: preview!.confirmationToken,
             confirmedScope: true,
           };
-      owner(
+      const receipt = owner(
         await privacyRequest(
           "/api/v1/privacy/photos",
-          z.object({ accountId: z.string(), deleted: z.literal(true), jobId: z.uuid() }),
+          z.object({
+            accountId: z.string(),
+            deleted: z.boolean(),
+            jobId: z.uuid(),
+            queued: z.boolean().optional(),
+          }),
           controller.signal,
           body,
         ),
@@ -242,9 +263,7 @@ export function PrivacyWorkspace({ accountId }: { accountId: string | null }) {
         setPreview(null);
         setTarget(null);
         setConfirmed(false);
-        setMessage(
-          "선택한 범위의 저장소 삭제와 기록 처리가 완료됐어요. 유지하기로 한 기록과 상담 노트 사본은 남아 있어요.",
-        );
+        setMessage(receipt.deleted ? "선택한 사진의 삭제가 완료됐어요." : "");
       }
     } catch (reason) {
       if (!controller.signal.aborted) {
@@ -313,327 +332,370 @@ export function PrivacyWorkspace({ accountId }: { accountId: string | null }) {
       }
     }
   }
+  // Process only existing, explicitly confirmed requests. Never send a new
+  // deletion selection from a timer, and abort on account change/unmount.
+  useEffect(() => {
+    if (!accountId || blocked || !data?.jobs.length) return;
+    const controller = new AbortController();
+    const timer = window.setInterval(async () => {
+      if (lock.current || sessionChanged.current) return;
+      lock.current = true;
+      try {
+        if (data.jobs.some((job) => !job.retryAfter || Date.parse(job.retryAfter) <= Date.now())) {
+          owner(
+            await privacyRequest(
+              "/api/v1/privacy/photos",
+              z.object({ accountId: z.string(), completed: z.number(), failed: z.number() }),
+              controller.signal,
+              { type: "process", expectedAccountId: accountId },
+            ),
+          );
+        }
+        const latest = owner(
+          await privacyRequest(
+            `/api/v1/privacy/photos?kind=${kind}`,
+            inventorySchema,
+            controller.signal,
+          ),
+        );
+        if (!controller.signal.aborted) {
+          setData(latest);
+          setCursor(null);
+          if (latest.jobs.length < data.jobs.length) {
+            setMessage("선택한 사진의 삭제가 완료됐어요.");
+            notifyPrivacyTabs("photosChanged");
+          }
+        }
+      } catch (reason) {
+        if (!controller.signal.aborted) failure(reason);
+      } finally {
+        if (!controller.signal.aborted) lock.current = false;
+      }
+    }, 10000);
+    return () => {
+      window.clearInterval(timer);
+      controller.abort();
+      lock.current = false;
+    };
+  }, [accountId, blocked, data?.jobs, kind, cursor, owner, failure]);
   return (
-    <div className="space-y-6">
-      <section
-        aria-labelledby="privacy-consent-heading"
-        className="space-y-3 rounded-2xl border border-neutral-200 p-4 text-sm leading-relaxed"
-      >
-        <h2 id="privacy-consent-heading" className="text-lg font-semibold">
-          게시된 안내와 내 동의
-        </h2>
-        <p>
-          개인정보 처리방침 전체의 게시된 전문·확정된 보관 기간·외부 제공 여부를 이 화면에서 모두
-          확인할 수는 없어요. 확인된 동의 원문은 아래에 표시하며, 전체 개인정보 처리방침을 대신하지
-          않아요.
-        </p>
-        {terms ? (
-          <details>
-            <summary className="min-h-12 cursor-pointer rounded-xl border p-3 font-semibold">
-              {terms.title} · {terms.version} 원문 보기
-            </summary>
-            <p className="mt-3 whitespace-pre-wrap">{terms.contentMarkdown}</p>
-            <p>시행일 · {terms.enactedAt.slice(0, 10)}</p>
-          </details>
-        ) : (
-          <p role="status">{termsError || "게시된 동의 원문 확인 중…"}</p>
-        )}
-        {accountId ? (
-          <>
-            <p>
-              {consent
-                ? `내 동의: ${consent.hasValidConsent ? "현재 버전 동의 확인" : consent.requiresReconsent ? "새 버전 확인 필요" : "현재 버전의 유효한 동의 확인 안 됨"}`
-                : consentError || "내 동의 확인 중…"}
-            </p>
-            {consent?.consentedAt && (
-              <p>
-                최근 동의 이력 · {consent.consentedAt.slice(0, 10)} · 버전{" "}
-                {consent.consentedVersion}
-              </p>
-            )}
-            {consent?.hasValidConsent && terms && (
-              <div className="space-y-3 rounded-xl border p-3">
-                <p>
-                  사진 수집 동의를 철회하면 새 전송 링크 발급과 기록 완료를 중단해요. 이미 발급된
-                  전송 링크는 만료 전까지 유효할 수 있어요. 기존 사진·기록은 자동으로 삭제되지
-                  않으며, 아래 목록에서 대상을 선택해 삭제하거나 회원 탈퇴로 정리할 수 있어요.
-                </p>
-                <label className="flex min-h-11 items-center gap-3">
-                  <input
-                    type="checkbox"
-                    checked={withdrawConfirmed}
-                    disabled={pending || blocked}
-                    onChange={(event) => setWithdrawConfirmed(event.target.checked)}
-                    className="h-5 w-5"
-                  />
-                  기존 사진 삭제와 범위가 다름을 확인하고 사진 수집 동의를 철회할게요
-                </label>
-                <button
-                  type="button"
-                  className="button-secondary w-full"
-                  disabled={!withdrawConfirmed || pending || blocked}
-                  onClick={() => void withdrawConsent()}
-                >
-                  {pending ? "철회 처리 중…" : "사진 수집·국외 처리 동의 철회"}
-                </button>
-              </div>
-            )}
-            <p>
-              기존 사진 이용 동의는 문진에서 확인·진행해요. 이 화면의 삭제는 동의 철회나 약관 변경을
-              대신하지 않아요. 별도의 동의 철회 설정은 현재 제공 여부를 확인하지 못했어요.
-            </p>
-          </>
-        ) : (
-          <p>동의 상태와 저장된 사진 목록은 로그인 후 본인 계정으로 확인해요.</p>
-        )}
-        <Link href="/snapshot#snapshot-recording" className="button-secondary w-full">
-          사진 기록·이용 동의 확인
-        </Link>
-      </section>
+    <div className="space-y-8">
       {!accountId ? (
-        <section className="space-y-3 rounded-2xl bg-primary-50 p-4">
-          <h2 className="font-semibold">내 사진 관리는 로그인 후 이용해요</h2>
-          <p className="text-sm">
-            다른 사람의 사진이나 서버 저장 사진을 체험 데이터로 대신 보여주지 않아요. 기기에서 고른
-            미저장 체험 사진은 해당 화면에서 비우거나 닫아 주세요.
+        <section className="space-y-4 rounded-2xl bg-surface-muted p-5">
+          <h2 className="text-lg font-semibold">내 사진 관리는 로그인 후 이용해요</h2>
+          <p className="text-sm text-neutral-600">
+            본인이 저장한 사진만 확인하고 삭제할 수 있어요.
           </p>
           <SocialAuthModal triggerLabel="로그인하고 내 사진 관리하기" />
         </section>
       ) : (
-        <>
-          <section aria-labelledby="privacy-list-heading" className="space-y-4">
+        <section aria-labelledby="privacy-list-heading" className="space-y-5">
+          <div className="flex items-center justify-between gap-3">
             <h2 id="privacy-list-heading" className="text-lg font-semibold">
-              내 사진에서 직접 선택
+              내 사진
             </h2>
-            <p className="text-sm leading-relaxed">
-              목록에는 날짜와 사진 종류만 표시해요. 사진을 열지 않아도 삭제 범위를 확인할 수 있어요.
-              업로드만 하고 기록을 마치지 않은 사진은 업로드 사진 목록에서 확인해요.
-            </p>
-            <label className="block space-y-2 text-sm font-semibold">
-              사진 종류
-              <select
-                value={kind}
-                disabled={loading || pending}
-                onChange={(e) => {
-                  setKind(kindSchema.parse(e.target.value));
-                  setCursor(null);
-                  setData(null);
-                }}
-                className="min-h-12 w-full rounded-xl border bg-surface p-3"
-              >
-                {Object.entries(photoKinds).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
             <button
               type="button"
-              className="button-secondary w-full"
+              className="min-h-11 rounded-xl px-3 text-sm text-primary-700"
               disabled={loading || pending}
               onClick={() => {
                 setCursor(null);
                 setRefresh((n) => n + 1);
               }}
             >
-              목록과 처리 상태 다시 확인
+              새로고침
             </button>
-            {loading && <p role="status">내 사진 목록 확인 중…</p>}
-            {error && (
-              <p role="alert" className="rounded-xl border border-status-danger p-4 text-sm">
-                {error}
-              </p>
-            )}
-            <p role="status" className="text-sm">
-              {pending ? "요청 처리 중… 완료 안내가 나올 때까지 결과를 확인해 주세요." : message}
+          </div>
+          <label className="block space-y-2 text-sm text-neutral-600">
+            사진 종류
+            <select
+              value={kind}
+              disabled={loading || pending}
+              onChange={(e) => {
+                setKind(kindSchema.parse(e.target.value));
+                setCursor(null);
+                setData(null);
+              }}
+              className="min-h-12 w-full rounded-xl border border-neutral-200 bg-surface p-3 text-neutral-900"
+            >
+              {Object.entries(photoKinds).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {loading && (
+            <p role="status" className="text-sm text-neutral-600">
+              사진을 불러오고 있어요…
             </p>
-            {data && !data.items.length && (
-              <p className="rounded-xl bg-surface-muted p-4 text-sm">
-                이 목록에 저장된 사진이 없어요. 다른 사진 종류도 직접 확인할 수 있어요.
-              </p>
-            )}
-            <ul aria-label="관리할 사진 목록" className="space-y-3">
-              {data?.items.map((item) => (
+          )}
+          {error && (
+            <p role="alert" className="rounded-xl bg-surface-muted p-4 text-sm">
+              {error}
+            </p>
+          )}
+          {(pending || message) && (
+            <p ref={resultMessage} tabIndex={-1} role="status" className="text-sm text-primary-700">
+              {pending ? "처리 중이에요…" : message}
+            </p>
+          )}
+          {data && !data.items.length && (
+            <div className="rounded-2xl bg-surface-muted px-5 py-10 text-center text-neutral-600">
+              저장된 사진이 없어요.
+            </div>
+          )}
+          <ul aria-label="관리할 사진 목록" className="divide-y divide-neutral-100">
+            {data?.items
+              .filter((item) => item.photoState !== "BLOCKED")
+              .map((item) => (
                 <li key={item.target.id}>
-                  <label className="flex min-h-12 items-center gap-3 rounded-xl border p-4 text-sm">
+                  <label className="flex min-h-20 cursor-pointer items-center gap-4 py-4">
                     <input
                       type="radio"
                       name="privacy-photo"
+                      aria-label={`${item.date} · 대상 ${item.target.id.slice(-6)}`}
                       checked={target?.id === item.target.id}
-                      disabled={pending || loading || blocked || item.photoState === "BLOCKED"}
+                      disabled={pending || loading || blocked}
                       onChange={() => {
                         setTarget(item.target);
                         setPreview(null);
                         setConfirmed(false);
                         setMessage("");
                       }}
-                      className="h-11 w-11 shrink-0 accent-primary-700"
+                      className="h-5 w-5 shrink-0 accent-primary-700"
                     />
-                    <span>
-                      {item.date} · {photoKinds[item.target.kind]} · 대상 {item.target.id.slice(-6)}
-                      <span className="mt-1 block">
+                    <span className="flex-1">
+                      <span className="block font-semibold">{item.date}</span>
+                      <span className="mt-1 block text-sm text-neutral-600">
                         {item.photoState === "DELETED"
-                          ? "원본 삭제 완료 · 남은 기록 관리 가능"
+                          ? "사진 삭제 완료 · 기록 남아 있음"
                           : item.photoState === "BLOCKED"
-                            ? "삭제 요청됨 · 사진 표시 차단"
-                            : "삭제 요청 전"}
+                            ? "삭제 예약됨 · 사진 숨김"
+                            : "저장된 사진"}
                       </span>
                     </span>
                   </label>
                 </li>
               ))}
-            </ul>
-            {data?.nextCursor && (
-              <button
-                className="button-secondary w-full"
-                type="button"
-                disabled={pending || loading}
-                onClick={() => setCursor(data.nextCursor)}
-              >
-                다음 사진 목록
-              </button>
-            )}
-            <fieldset
-              className="space-y-3 rounded-xl border p-4"
-              disabled={!target || pending || loading || blocked}
-            >
-              <legend className="px-1 text-sm font-semibold">삭제할 범위 고르기</legend>
-              {Object.entries(scopes).map(([value, label]) => (
-                <label key={value} className="flex min-h-12 items-center gap-3 text-sm">
-                  <input
-                    type="radio"
-                    name="privacy-scope"
-                    value={value}
-                    checked={scope === value}
-                    onChange={() => {
-                      setScope(value as PhotoScope);
-                      setPreview(null);
-                      setConfirmed(false);
-                    }}
-                    className="h-11 w-11 shrink-0 accent-primary-700"
-                  />
-                  {label}
-                </label>
-              ))}
-            </fieldset>
+          </ul>
+          {data?.nextCursor && (
             <button
               className="button-secondary w-full"
-              disabled={!target || pending || loading || blocked}
-              onClick={() => void showScope()}
               type="button"
+              disabled={pending || loading}
+              onClick={() => setCursor(data.nextCursor)}
             >
-              선택한 대상의 삭제 범위 확인
+              더 보기
             </button>
-            {preview && (
-              <section
-                aria-labelledby="privacy-preview-heading"
-                className="space-y-3 rounded-2xl border border-primary-300 bg-primary-50 p-4 text-sm leading-relaxed"
-              >
-                <h3
-                  ref={previewHeading}
-                  tabIndex={-1}
-                  id="privacy-preview-heading"
-                  className="scroll-mt-24 font-semibold"
-                >
-                  삭제 전 실제 범위 확인
-                </h3>
-                <p>
-                  {preview.date} · {photoKinds[preview.target.kind]} · {scopes[preview.scope]}
-                </p>
-                <ul className="list-disc space-y-2 pl-5">
-                  <li>원본 사진 1개와 저장소에 남은 같은 사진의 버전들을 삭제해요.</li>
-                  <li>
-                    {preview.scope === "PHOTO_ONLY"
-                      ? `연결된 일일 기록·문진/분석 기록 ${preview.linkedRecords}개와 관련 리포트는 유지해요. 날짜·관리 안내가 남고 사진만 다시 표시하지 않아요.`
-                      : `연결된 일일 기록·문진/분석 기록 ${preview.linkedRecords}개도 삭제해요. 해당 분석 결과·추천 연결과 관련 연속 기록 리포트 ${preview.milestoneReports}개가 함께 삭제될 수 있어요.`}
-                  </li>
-                  <li>루틴 제품·사용 체크·날짜별 느낌 메모·관리 목표·다른 사진은 지우지 않아요.</li>
-                  <li>
-                    상담 노트에 이미 복사한 날짜·텍스트 {preview.copiedNoteItems}개와 직접 적은
-                    메모는 그대로 남아요. 원본 삭제와 별도로 노트에서 직접 수정·삭제해 주세요.
-                    노트에는 사진 원본이 복사되지 않아요.
-                  </li>
-                </ul>
-                {preview.retryAfter && (
-                  <p>
-                    현재 업로드 링크나 분석이 유효해 바로 완료하지 못할 수 있어요. 삭제 요청을
-                    접수하면 사진 표시는 차단하고,{" "}
-                    {new Date(preview.retryAfter).toLocaleString("ko-KR")} 이후 다시 시도할 수
-                    있어요.
-                  </p>
-                )}
-                <p>
-                  삭제는 되돌릴 수 없어요. 저장소나 기록 처리가 일부 실패하면 완료로 표시하지 않으며
-                  사진 표시를 차단한 상태에서 같은 범위로 다시 시도해요. 이미 기기에 내려받거나 다른
-                  곳에 전달한 사본까지 지우지는 못해요.
-                </p>
-                <label className="flex min-h-12 items-center gap-3">
-                  <input
-                    type="checkbox"
-                    checked={confirmed}
-                    disabled={pending}
-                    onChange={(e) => setConfirmed(e.target.checked)}
-                    className="h-11 w-11 shrink-0 accent-primary-700"
-                  />
-                  선택한 대상과 삭제·유지되는 범위를 확인했어요
-                </label>
-                <button
-                  type="button"
-                  className="button-primary w-full"
-                  disabled={!confirmed || pending || blocked}
-                  onClick={() => void execute()}
-                >
-                  확인한 범위로 삭제 요청
-                </button>
-                <button
-                  type="button"
-                  className="button-secondary w-full"
-                  disabled={pending}
-                  onClick={() => {
-                    setPreview(null);
-                    setConfirmed(false);
-                  }}
-                >
-                  삭제 취소
-                </button>
-              </section>
-            )}
-          </section>
-          <section
-            aria-labelledby="privacy-pending-heading"
-            className="space-y-3 rounded-2xl border p-4 text-sm"
-          >
-            <h2 id="privacy-pending-heading" className="text-lg font-semibold">
-              대기 중인 삭제
-            </h2>
-            <p>
-              삭제 요청 후 실패해도 원본 사진을 다시 표시하지 않아요. 완료로 안내되지 않은 대상은
-              아래에서 같은 범위로 다시 시도해 주세요.
-            </p>
-            {data && !data.jobs.length && <p>대기 중인 삭제 요청이 없어요.</p>}
-            <ul className="space-y-3">
-              {data?.jobs.map((job) => (
-                <li key={job.id} className="space-y-2 rounded-xl bg-surface-muted p-3">
-                  <p>
-                    {job.requestedAt.slice(0, 10)} 요청 · 대상 {job.targetId.slice(-6)} ·{" "}
-                    {photoKinds[job.kind]} · {scopes[job.scope]}
-                  </p>
-                  <button
-                    type="button"
-                    className="button-secondary w-full"
-                    disabled={pending || loading || blocked}
-                    onClick={() => void execute(job.id)}
+          )}
+          {target && !preview && (
+            <div className="space-y-4 rounded-2xl bg-surface-muted p-5">
+              <fieldset className="space-y-1" disabled={pending || loading || blocked}>
+                <legend className="mb-2 font-semibold">어디까지 삭제할까요?</legend>
+                {Object.entries(scopes).map(([value, label]) => (
+                  <label
+                    key={value}
+                    className="flex min-h-12 cursor-pointer items-center gap-3 text-sm"
                   >
-                    이 범위의 삭제 다시 시도
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <LogoutButton />
-        </>
+                    <input
+                      type="radio"
+                      name="privacy-scope"
+                      value={value}
+                      checked={scope === value}
+                      onChange={() => {
+                        setScope(value as PhotoScope);
+                        setPreview(null);
+                        setConfirmed(false);
+                      }}
+                      className="h-5 w-5 shrink-0 accent-primary-700"
+                    />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+              <button
+                className="button-primary w-full"
+                disabled={pending || loading || blocked}
+                onClick={() => void showScope()}
+                type="button"
+              >
+                삭제하기
+              </button>
+            </div>
+          )}
+          {preview && (
+            <section
+              aria-labelledby="privacy-preview-heading"
+              className="space-y-4 rounded-2xl bg-surface-muted p-5 text-sm leading-relaxed"
+            >
+              <h3
+                ref={previewHeading}
+                tabIndex={-1}
+                id="privacy-preview-heading"
+                className="scroll-mt-24 text-lg font-semibold"
+              >
+                이 사진을 삭제할까요?
+              </h3>
+              <p>
+                {preview.date} · {scopes[preview.scope]}
+              </p>
+              <p>
+                {preview.scope === "PHOTO_ONLY"
+                  ? `사진만 지우고 연결 기록 ${preview.linkedRecords}개는 남겨요.`
+                  : `사진과 연결 기록 ${preview.linkedRecords}개를 함께 지워요.`}
+              </p>
+              <details>
+                <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+                  삭제 범위 자세히 보기
+                </summary>
+                <div className="space-y-2 pt-3 text-neutral-600">
+                  <p>사진 원본과 저장소에 남은 같은 사진의 버전을 삭제해요. 되돌릴 수 없어요.</p>
+                  <p>
+                    {preview.scope === "PHOTO_ONLY"
+                      ? "관련 리포트는 유지해요."
+                      : `관련 연속 기록 리포트 ${preview.milestoneReports}개가 함께 삭제될 수 있어요.`}
+                  </p>
+                  <p>
+                    루틴·느낌 메모·관리 목표·다른 사진은 남겨요. 상담 노트에 복사한 날짜·텍스트{" "}
+                    {preview.copiedNoteItems}개와 직접 적은 메모도 노트에서 따로 관리해요.
+                  </p>
+                  <p>기기에 내려받거나 다른 곳에 전달한 사본은 삭제되지 않아요.</p>
+                </div>
+              </details>
+              {preview.retryAfter && (
+                <p className="text-neutral-600">
+                  사진은 바로 숨기고, 유효한 업로드 링크가 만료된 뒤 자동으로 삭제해요.
+                </p>
+              )}
+              <label className="flex min-h-12 cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={confirmed}
+                  disabled={pending}
+                  onChange={(e) => setConfirmed(e.target.checked)}
+                  className="h-5 w-5 shrink-0 accent-primary-700"
+                />
+                선택한 삭제 범위를 확인했어요
+              </label>
+              <button
+                type="button"
+                className="button-primary w-full"
+                disabled={!confirmed || pending || blocked}
+                onClick={() => void execute()}
+              >
+                삭제 요청하기
+              </button>
+              <button
+                type="button"
+                className="button-secondary w-full"
+                disabled={pending}
+                onClick={() => {
+                  setPreview(null);
+                  setConfirmed(false);
+                }}
+              >
+                취소
+              </button>
+            </section>
+          )}
+          {!!data?.jobs.length && (
+            <section
+              aria-labelledby="privacy-pending-heading"
+              className="space-y-3 rounded-2xl bg-primary-50 p-5 text-sm leading-relaxed"
+            >
+              <h2
+                ref={resultHeading}
+                tabIndex={-1}
+                id="privacy-pending-heading"
+                className="font-semibold"
+              >
+                삭제 예약됨 · {data.jobs.length}개
+              </h2>
+              <p>사진은 숨겨졌어요. 남은 처리는 자동으로 마무리해요.</p>
+              <details>
+                <summary className="flex min-h-11 cursor-pointer items-center">
+                  처리 일정과 삭제 범위
+                </summary>
+                <p className="py-3 text-neutral-600">
+                  이 화면에서는 10초마다 처리 상태를 확인해요.{" "}
+                  {scheduledDeletion
+                    ? "화면을 닫아도 매일 정기 작업에서 처리해요."
+                    : "지금은 이 화면을 열어두면 자동으로 처리해요."}{" "}
+                  오류가 생기면 요청을 유지하고 다음 실행에서 다시 시도해요. 완료 전에는 삭제 완료로
+                  표시하지 않아요.
+                </p>
+                <ul className="space-y-2">
+                  {data.jobs.map((job) => (
+                    <li key={job.id}>
+                      {job.requestedAt.slice(0, 10)} · {scopes[job.scope]}
+                      {job.retryAfter && (
+                        <span className="block text-neutral-600">
+                          {new Date(job.retryAfter).toLocaleString("ko-KR")} 이후 처리 가능
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </section>
+          )}
+        </section>
       )}
+      <details className="border-t border-neutral-100 pt-3 text-sm leading-relaxed">
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between font-semibold">
+          사진 이용 동의 관리 <span aria-hidden="true">⌄</span>
+        </summary>
+        <div className="space-y-4 pt-4">
+          {terms ? (
+            <details>
+              <summary className="flex min-h-12 cursor-pointer items-center">
+                사진 수집·이용 및 국외 처리 안내 읽기
+              </summary>
+              <p className="whitespace-pre-wrap pt-3 text-neutral-600">{terms.contentMarkdown}</p>
+              <p>시행일 · {terms.enactedAt.slice(0, 10)}</p>
+            </details>
+          ) : (
+            <p role="status">{termsError || "안내를 불러오고 있어요…"}</p>
+          )}
+          {accountId && (
+            <p>
+              {consent
+                ? `내 동의: ${consent.hasValidConsent ? "현재 버전 동의 확인" : "새 사진 저장 전 동의 필요"}`
+                : consentError || "동의 상태 확인 중…"}
+            </p>
+          )}
+          {consent?.hasValidConsent && terms && (
+            <div className="space-y-3">
+              <p className="text-neutral-600">
+                철회하면 새 사진을 저장할 수 없어요. 기존 사진은 위에서 따로 삭제해 주세요. 이미
+                발급된 업로드 링크는 만료 전까지 유효할 수 있어요.
+              </p>
+              <label className="flex min-h-12 cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={withdrawConfirmed}
+                  disabled={pending || blocked}
+                  onChange={(e) => setWithdrawConfirmed(e.target.checked)}
+                  className="h-5 w-5 shrink-0 accent-primary-700"
+                />
+                기존 사진 삭제와 범위가 다름을 확인하고 사진 수집 동의를 철회할게요
+              </label>
+              <button
+                type="button"
+                className="button-secondary w-full"
+                disabled={!withdrawConfirmed || pending || blocked}
+                onClick={() => void withdrawConsent()}
+              >
+                사진 수집·국외 처리 동의 철회
+              </button>
+            </div>
+          )}
+          <Link href="/snapshot#snapshot-recording" className="button-secondary w-full">
+            사진 기록·이용 동의 확인
+          </Link>
+        </div>
+      </details>
     </div>
   );
 }

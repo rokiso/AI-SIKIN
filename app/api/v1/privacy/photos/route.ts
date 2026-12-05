@@ -1,14 +1,11 @@
 import { z } from "zod";
 import { AuthError, privateHeaders, requireSameOrigin, smallJson } from "@/lib/auth/response";
 import { privacyMember, privacyFailure } from "@/lib/privacy/http";
-import {
-  photoInventory,
-  checkPrivacyAccount,
-  startPhotoDeletion,
-  retryPhotoDeletion,
-} from "@/lib/privacy/service";
+import { photoInventory, checkPrivacyAccount } from "@/lib/privacy/service";
+import { processPhotoDeletionQueue, requestPhotoDeletion } from "@/lib/privacy/deletion-queue";
 import { kindSchema, deleteInputSchema } from "@/lib/privacy/types";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 export async function GET(request: Request) {
   try {
     const userId = await privacyMember();
@@ -45,11 +42,21 @@ export async function POST(request: Request) {
       );
     const data = input.data;
     checkPrivacyAccount(userId, data.expectedAccountId);
-    const result =
-      data.type === "retry"
-        ? await retryPhotoDeletion(userId, data.jobId)
-        : await startPhotoDeletion(userId, data.target, data.scope, data.confirmationToken);
-    return Response.json({ success: true, data: result }, { headers: privateHeaders });
+    if (data.type === "process") {
+      const result = await processPhotoDeletionQueue(userId);
+      return Response.json(
+        { success: true, data: { accountId: userId, ...result } },
+        { headers: privateHeaders },
+      );
+    }
+    const result = await requestPhotoDeletion(userId, data);
+    return Response.json(
+      { success: true, data: result },
+      {
+        status: result.deleted ? 200 : 202,
+        headers: privateHeaders,
+      },
+    );
   } catch (error) {
     return privacyFailure(error);
   }

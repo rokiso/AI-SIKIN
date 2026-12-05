@@ -172,6 +172,24 @@ export async function photoInventory(
     orderBy: { createdAt: "asc" },
   });
   const byKey = new Map(jobs.map((j) => [j.s3Key, j]));
+  const pendingKeys = jobs.filter((j) => !j.completedAt).map((j) => j.s3Key);
+  const [uploadWaits, snapshotWaits] = await Promise.all([
+    db.imageUploadSession.findMany({
+      where: { s3Key: { in: pendingKeys } },
+      select: { s3Key: true, expiresAt: true },
+    }),
+    db.snapshotUploadSession.findMany({
+      where: { s3Key: { in: pendingKeys } },
+      select: { s3Key: true, expiresAt: true },
+    }),
+  ]);
+  const readyAt = new Map<string, number>();
+  for (const upload of [...uploadWaits, ...snapshotWaits]) {
+    readyAt.set(
+      upload.s3Key,
+      Math.max(readyAt.get(upload.s3Key) ?? 0, upload.expiresAt.getTime() + 60000),
+    );
+  }
   return inventorySchema.parse({
     accountId: userId,
     kind,
@@ -193,6 +211,10 @@ export async function photoInventory(
         scope: j.scope,
         requestedAt: j.createdAt.toISOString(),
         targetId: j.targetId,
+        retryAfter:
+          (readyAt.get(j.s3Key) ?? 0) > Date.now()
+            ? new Date(readyAt.get(j.s3Key)!).toISOString()
+            : null,
       })),
   });
 }

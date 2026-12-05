@@ -25,6 +25,7 @@ export type PhotoTarget = z.infer<typeof targetSchema>;
 export type PhotoScope = z.infer<typeof scopeSchema>;
 export type PhotoPreview = z.infer<typeof previewSchema>;
 export const deleteInputSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("process"), expectedAccountId: z.string().min(1) }).strict(),
   selectionSchema
     .extend({
       type: z.literal("delete"),
@@ -59,6 +60,7 @@ export const inventorySchema = z.object({
       kind: kindSchema,
       scope: scopeSchema,
       requestedAt: z.string(),
+      retryAfter: z.string().nullable().optional(),
     }),
   ),
 });
