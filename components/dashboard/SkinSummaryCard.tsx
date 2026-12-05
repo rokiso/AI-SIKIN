@@ -44,37 +44,19 @@ export function SkinSummaryCard({
   diagnostic,
   heading = "최근 피부 분석",
   showHistoryLink = true,
+  compact = false,
 }: {
   diagnostic: LatestDiagnostic;
   heading?: string;
   showHistoryLink?: boolean;
+  compact?: boolean;
 }) {
   const diagnosedDate = new Intl.DateTimeFormat("ko-KR", {
     dateStyle: "medium",
     timeZone: "Asia/Seoul",
   }).format(new Date(diagnostic.diagnosedAt));
-  return (
-    <section
-      aria-labelledby="skin-summary-heading"
-      className="space-y-5 break-keep rounded-2xl border border-primary-100 bg-primary-50 p-5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="skin-summary-heading" className="text-sm font-semibold text-primary-800">
-          {heading}
-        </h2>
-        <time dateTime={diagnostic.diagnosedAt} className="text-xs text-neutral-600">
-          {diagnosedDate} · 한국 시간
-        </time>
-      </div>
-      <div>
-        <p className="text-base font-semibold leading-relaxed text-neutral-900">
-          {diagnostic.baumannNameKo}
-        </p>
-        <p className="mt-2 text-sm leading-relaxed text-neutral-700">
-          {sanitizeCosmeticCopy(diagnostic.summary).sanitizedText ||
-            "아직 피부 상태 설명이 등록되지 않았어요."}
-        </p>
-      </div>
+  const detailContent = (
+    <>
       <div className="border-y border-primary-100 py-5">
         <h3 className="mb-4 text-sm font-semibold text-neutral-900">피부 지표 살펴보기</h3>
         <dl className="grid grid-cols-2 gap-x-5 gap-y-4">
@@ -116,6 +98,40 @@ export function SkinSummaryCard({
         ingredients={diagnostic.cautionIngredients}
         emptyText="등록된 주의 성분 정보가 없어요."
       />
+    </>
+  );
+  return (
+    <section
+      aria-labelledby="skin-summary-heading"
+      className="space-y-5 break-keep rounded-2xl border border-primary-100 bg-primary-50 p-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="skin-summary-heading" className="text-sm font-semibold text-primary-800">
+          {heading}
+        </h2>
+        <time dateTime={diagnostic.diagnosedAt} className="text-xs text-neutral-600">
+          {diagnosedDate} · 한국 시간
+        </time>
+      </div>
+      <div>
+        <p className="text-base font-semibold leading-relaxed text-neutral-900">
+          {diagnostic.baumannNameKo}
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-neutral-700">
+          {sanitizeCosmeticCopy(diagnostic.summary).sanitizedText ||
+            "아직 피부 상태 설명이 등록되지 않았어요."}
+        </p>
+      </div>
+      {compact ? (
+        <details>
+          <summary className="disclosure-heading">
+            성분·피부 지표 자세히<span aria-hidden="true">⌄</span>
+          </summary>
+          <div className="space-y-5 pt-4">{detailContent}</div>
+        </details>
+      ) : (
+        detailContent
+      )}
       <Link
         href={`/catalog/products?reportId=${encodeURIComponent(diagnostic.reportId)}`}
         className="button-primary flex justify-between"

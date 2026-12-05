@@ -49,6 +49,8 @@ for (const width of [320, 1280]) {
     ]);
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/mypage");
+    if (await page.locator("summary").filter({ hasText: "계정 관리" }).count())
+      await page.locator("summary").filter({ hasText: "계정 관리" }).click();
     const opener = page.getByRole("button", { name: "회원 탈퇴", exact: true });
     await opener.click();
     const dialog = page.getByRole("dialog", { name: "회원 탈퇴" });
@@ -148,6 +150,8 @@ test("empty-account summary failures offer retry and never enable an unconfirmed
     });
   });
   await page.goto("/mypage");
+  if (await page.locator("summary").filter({ hasText: "계정 관리" }).count())
+    await page.locator("summary").filter({ hasText: "계정 관리" }).click();
   await page.getByRole("button", { name: "회원 탈퇴", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("alert")).toContainText("삭제할 기록 수를 확인하지 못했습니다.");
@@ -165,6 +169,8 @@ test("real local erasure signs out, returns home and rejects the old token", asy
     { name: "app_session_token", value: fixture.token, url: baseURL, httpOnly: true },
   ]);
   await page.goto("/mypage");
+  if (await page.locator("summary").filter({ hasText: "계정 관리" }).count())
+    await page.locator("summary").filter({ hasText: "계정 관리" }).click();
   await page.getByRole("button", { name: "회원 탈퇴", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("진단 이력 1건");
@@ -183,5 +189,7 @@ test("real local erasure signs out, returns home and rejects the old token", asy
   });
   expect(revoked.status()).toBe(401);
   await page.goto("/mypage");
+  if (await page.locator("summary").filter({ hasText: "계정 관리" }).count())
+    await page.locator("summary").filter({ hasText: "계정 관리" }).click();
   await expect(page.getByRole("button", { name: "회원 탈퇴", exact: true })).toHaveCount(0);
 });

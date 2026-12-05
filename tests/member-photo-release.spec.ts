@@ -73,7 +73,7 @@ for (const width of [320, 1280])
       });
     });
     await page.goto("/diagnostic");
-    await expect(page.getByRole("heading", { name: "사진 선택을 체험해 보세요" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "내 피부 습관 알아보기" })).toBeVisible();
     const headers = { origin: base };
     const diagnostic = await context.request.post(`${base}/api/v1/diagnostics/upload-url`, {
       headers,
@@ -90,7 +90,7 @@ for (const width of [320, 1280])
       ).status(),
     ).toBe(403);
     await page.goto("/snapshot");
-    await expect(page.getByRole("heading", { name: "작은 변화를 한 장씩" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "매일 사진 기록" })).toBeVisible();
     await page.getByRole("button", { name: "카메라로 촬영하기", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();

@@ -134,6 +134,10 @@ for (const width of [320, 1280]) {
 for (const entry of ["/", "/catalog/products"]) {
   test(`guest enters the guide from ${entry} and returns`, async ({ page }) => {
     await page.goto(entry);
+    await page
+      .locator("summary")
+      .filter({ hasText: entry === "/" ? "가이드 더 보기" : "화장품 가이드" })
+      .click();
     await page.getByRole("link", { name: /스킨케어가 처음이라면/ }).click();
     await expect(page).toHaveURL(new RegExp(`${guidePath}$`));
     await expect(
@@ -141,6 +145,11 @@ for (const entry of ["/", "/catalog/products"]) {
     ).toBeVisible();
     await page.getByRole("button", { name: "이전 페이지로 이동" }).click();
     await expect(page).toHaveURL(new RegExp(`${entry}$`));
+    if (!(await page.getByRole("link", { name: /스킨케어가 처음이라면/ }).isVisible()))
+      await page
+        .locator("summary")
+        .filter({ hasText: entry === "/" ? "가이드 더 보기" : "화장품 가이드" })
+        .click();
     await expect(page.getByRole("link", { name: /스킨케어가 처음이라면/ })).toBeVisible();
   });
 }

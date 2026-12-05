@@ -6,10 +6,9 @@ interface PageHeadingProps {
 
 export function PageHeading({ eyebrow, title, description }: PageHeadingProps) {
   return (
-    <header className="mb-8 break-keep">
-      <p className="mb-3 text-sm font-semibold text-primary-700">{eyebrow}</p>
+    <header aria-label={eyebrow} className="mb-6 space-y-3 break-keep">
       <h1 className="text-2xl font-bold leading-snug tracking-tight text-neutral-900">{title}</h1>
-      <p className="mt-3 text-base leading-relaxed text-neutral-600">{description}</p>
+      <p className="text-sm leading-relaxed text-neutral-600">{description}</p>
     </header>
   );
 }

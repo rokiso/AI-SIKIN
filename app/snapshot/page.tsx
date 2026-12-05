@@ -9,7 +9,6 @@ import { DailySnapshotRecorder } from "@/components/snapshot/DailySnapshotRecord
 import { getAppUserSession } from "@/lib/session/server";
 import { getTodaySnapshot } from "@/lib/snapshot/service";
 import type { SnapshotView } from "@/lib/snapshot/types";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { isSnapshotMilestonesEnabled, isSnapshotAiEnabled } from "@/lib/server-env";
 export const dynamic = "force-dynamic";
@@ -43,16 +42,10 @@ export default async function SnapshotPage() {
       ) : (
         <PageHeading
           eyebrow="데일리 기록"
-          title="작은 변화를 한 장씩"
+          title="매일 사진 기록"
           description="그날의 피부 상태를 사진과 함께 남기고 돌아볼 수 있는 나만의 기록 공간이에요."
         />
       )}
-      <Link href="/privacy" className="button-secondary w-full">
-        개인정보·사진 관리
-      </Link>
-      <Link href="/snapshot/review" className="button-secondary w-full">
-        내 피부 기록 돌아보기
-      </Link>
       {session.isAuthenticated ? (
         <>
           {!photoTest && (
@@ -82,9 +75,22 @@ export default async function SnapshotPage() {
             </p>
             <SocialAuthModal />
           </section>
-          <EmptyState />
+          <Link href="/diagnostic" className="menu-row">
+            피부 문진 시작하기<span aria-hidden="true">›</span>
+          </Link>
         </>
       )}
+      <nav
+        aria-label="기록 관리"
+        className="divide-y divide-neutral-100 border-t border-neutral-100"
+      >
+        <Link href="/snapshot/review" className="menu-row">
+          내 피부 기록 돌아보기<span aria-hidden="true">›</span>
+        </Link>
+        <Link href="/privacy" className="menu-row">
+          개인정보·사진 관리<span aria-hidden="true">›</span>
+        </Link>
+      </nav>
     </div>
   );
 }

@@ -281,6 +281,7 @@ test("logout removes both tabs' private views and back navigation cannot restore
     second.getByRole("radio", { name: new RegExp(fixture.photoId.slice(-6)) }),
   ).toBeVisible();
   await page.goto("/mypage");
+  await page.locator("summary").filter({ hasText: "계정 관리" }).click();
   await page.getByRole("button", { name: "로그아웃", exact: true }).click();
   await expect(page).toHaveURL(/\/mypage$/);
   await expect(second).toHaveURL(/\/mypage$/);

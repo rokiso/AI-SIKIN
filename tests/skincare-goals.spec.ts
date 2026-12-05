@@ -46,7 +46,7 @@ async function login(context: BrowserContext, baseURL: string | undefined, token
 }
 async function open(page: Page) {
   await page.goto("/goals");
-  await expect(page.getByRole("heading", { name: "작은 관리 습관, 내 속도로" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "관리 목표", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "목표 저장", exact: true })).toBeEnabled();
 }
 async function add(page: Page, title = "세안 후 당김 살펴보기") {

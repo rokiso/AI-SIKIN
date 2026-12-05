@@ -43,6 +43,7 @@ export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
   const [sort, setSort] = useState("recommended");
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareMessage, setCompareMessage] = useState("");
+  const [comparisonOpen, setComparisonOpen] = useState(false);
   const [selected, setSelected] = useState<{ product: ProductView; secondary: boolean } | null>(
     null,
   );
@@ -113,119 +114,15 @@ export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
     );
     setCompareIds(next.ids);
     setCompareMessage(next.message);
+    if (next.ids.length) setComparisonOpen(true);
   }
   return (
     <section className="space-y-6" aria-label="피부 타입 맞춤 쇼핑">
-      <div className="space-y-3 rounded-2xl bg-primary-50 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-neutral-900">내 피부 쇼핑 기준</h2>
-          <span className="rounded-lg bg-surface px-2 py-1 text-xs font-medium text-primary-800">
-            {demo ? "쇼핑 화면 체험" : "내 리포트 기반"}
-          </span>
-        </div>
-        <p className="text-sm leading-relaxed text-neutral-700">
-          {demo
-            ? "예시 타입으로 둘러보세요. 가상 상품이며 실제 진단·구매 결과가 아닙니다."
-            : "본인 리포트로 고른 제품입니다. 성분을 비교하고 판매처를 확인하세요."}
-        </p>
-        {demo && (
-          <label className="block text-xs font-medium text-primary-800">
-            피부 특성
-            <select
-              aria-label="피부 특성"
-              value={skinType}
-              className="mt-2 min-h-12 w-full rounded-xl border border-primary-200 bg-surface p-3 text-sm text-neutral-900"
-              onChange={(event) => {
-                const value = event.target.value;
-                if (value !== "DRY" && value !== "OILY" && value !== "COMBINATION") return;
-                setSkinType(value);
-                setCompareIds([]);
-                setCompareMessage("예시 조건이 바뀌어 비교 선택을 비웠어요.");
-                setIngredient("");
-                if (value !== "COMBINATION")
-                  setExampleType((old) => (value === "DRY" ? "D" : "O") + old.slice(1));
-              }}
-            >
-              <option value="DRY">건성</option>
-              <option value="OILY">지성</option>
-              <option value="COMBINATION">복합성</option>
-            </select>
-          </label>
-        )}
-        {demo && skinType === "COMBINATION" && (
-          <p className="text-xs leading-relaxed text-neutral-600">
-            복합성 조건으로 예시 상품을 둘러보고 있어요. 실제 피부 진단 결과가 아닙니다.
-          </p>
-        )}
-        {demo && skinType !== "COMBINATION" ? (
-          <label className="block text-xs font-medium text-primary-800">
-            예시 피부 타입
-            <select
-              aria-label="예시 피부 타입"
-              value={exampleType}
-              className="mt-2 min-h-12 w-full rounded-xl border border-primary-200 bg-surface p-3 text-sm text-neutral-900"
-              onChange={(e) => {
-                setExampleType(e.target.value);
-                setCompareIds([]);
-                setCompareMessage("예시 조건이 바뀌어 비교 선택을 비웠어요.");
-                setSkinType(e.target.value[0] === "D" ? "DRY" : "OILY");
-                setIngredient("");
-              }}
-            >
-              {skinTypeOptions.map((code) => (
-                <option key={code} value={code}>
-                  {describeSkinType(code)}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : !demo ? (
-          <p className="rounded-xl bg-surface p-3 text-sm font-medium text-primary-800">
-            {describeSkinType(catalog.baumannType)}
-          </p>
-        ) : null}
-        <div>
-          <p className="mb-2 text-xs text-neutral-600">
-            {demo ? "탐색 성분 예시" : "내 리포트의 추천 성분"}
-          </p>
-          <ul className="flex flex-wrap gap-2">
-            {catalog.recommendedIngredients.map((name) => (
-              <li
-                key={name}
-                className="rounded-lg border border-primary-200 bg-surface px-2 py-1 text-xs text-primary-800"
-              >
-                {name}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold text-neutral-900">관심 고민</legend>
-        <div className="flex flex-wrap gap-2">
-          {shoppingConcerns.map((concern) => (
-            <button
-              key={concern.value}
-              type="button"
-              aria-pressed={concerns.includes(concern.value)}
-              className={concerns.includes(concern.value) ? "button-primary" : "button-secondary"}
-              onClick={() =>
-                setConcerns((old) =>
-                  old.includes(concern.value)
-                    ? old.filter((value) => value !== concern.value)
-                    : [...old, concern.value],
-                )
-              }
-            >
-              {concern.label}
-            </button>
-          ))}
-        </div>
-        <p className="text-xs leading-relaxed text-neutral-600">
-          선택한 고민의 탐색 성분 태그로 상품을 좁혀봅니다. 색소침착·모공 상태를 진단하거나 개선
-          효과를 보장하는 기능은 아닙니다.
-        </p>
-      </fieldset>
+      <p className="text-xs leading-relaxed text-neutral-600">
+        {demo
+          ? "예시 · 가상 상품이에요. 실제 진단·구매 결과가 아닙니다."
+          : "내 리포트 기준으로 살펴보는 성분 정보예요."}
+      </p>
       <div className="relative">
         <Search
           aria-hidden="true"
@@ -278,39 +175,158 @@ export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
           );
         })}
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="text-xs text-neutral-600">
-          <span className="mb-2 flex items-center gap-1">
-            <SlidersHorizontal aria-hidden="true" className="h-3 w-3" />
-            성분 필터
-          </span>
-          <select
-            aria-label="성분 필터"
-            value={ingredient}
-            onChange={(e) => setIngredient(e.target.value)}
-            className="min-h-12 w-full rounded-xl border border-neutral-200 bg-surface p-2 text-sm text-neutral-900"
-          >
-            <option value="">모든 성분</option>
-            {ingredientOptions.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs text-neutral-600">
-          <span className="mb-2 block">정렬</span>
-          <select
-            aria-label="상품 정렬"
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-            className="min-h-12 w-full rounded-xl border border-neutral-200 bg-surface p-2 text-sm text-neutral-900"
-          >
-            <option value="recommended">{demo ? "구성 예시순" : "주력·대체순"}</option>
-            <option value="name">상품명순</option>
-          </select>
-        </label>
-      </div>
+      <details className="rounded-2xl bg-surface-muted p-4">
+        <summary className="disclosure-heading">
+          피부 조건 · 상세 필터<span aria-hidden="true">⌄</span>
+        </summary>
+        <div className="space-y-5 pt-4">
+          <div className="space-y-3 rounded-2xl bg-primary-50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-neutral-900">내 피부 쇼핑 기준</h2>
+              <span className="rounded-lg bg-surface px-2 py-1 text-xs font-medium text-primary-800">
+                {demo ? "쇼핑 화면 체험" : "내 리포트 기반"}
+              </span>
+            </div>
+            <p className="text-sm leading-relaxed text-neutral-700">
+              {demo
+                ? "예시 타입으로 둘러보세요. 가상 상품이며 실제 진단·구매 결과가 아닙니다."
+                : "본인 리포트로 고른 제품입니다. 성분을 비교하고 판매처를 확인하세요."}
+            </p>
+            {demo && (
+              <label className="block text-xs font-medium text-primary-800">
+                피부 특성
+                <select
+                  aria-label="피부 특성"
+                  value={skinType}
+                  className="mt-2 min-h-12 w-full rounded-xl border border-primary-200 bg-surface p-3 text-sm text-neutral-900"
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (value !== "DRY" && value !== "OILY" && value !== "COMBINATION") return;
+                    setSkinType(value);
+                    setCompareIds([]);
+                    setCompareMessage("예시 조건이 바뀌어 비교 선택을 비웠어요.");
+                    setIngredient("");
+                    if (value !== "COMBINATION")
+                      setExampleType((old) => (value === "DRY" ? "D" : "O") + old.slice(1));
+                  }}
+                >
+                  <option value="DRY">건성</option>
+                  <option value="OILY">지성</option>
+                  <option value="COMBINATION">복합성</option>
+                </select>
+              </label>
+            )}
+            {demo && skinType === "COMBINATION" && (
+              <p className="text-xs leading-relaxed text-neutral-600">
+                복합성 조건으로 예시 상품을 둘러보고 있어요. 실제 피부 진단 결과가 아닙니다.
+              </p>
+            )}
+            {demo && skinType !== "COMBINATION" ? (
+              <label className="block text-xs font-medium text-primary-800">
+                예시 피부 타입
+                <select
+                  aria-label="예시 피부 타입"
+                  value={exampleType}
+                  className="mt-2 min-h-12 w-full rounded-xl border border-primary-200 bg-surface p-3 text-sm text-neutral-900"
+                  onChange={(e) => {
+                    setExampleType(e.target.value);
+                    setCompareIds([]);
+                    setCompareMessage("예시 조건이 바뀌어 비교 선택을 비웠어요.");
+                    setSkinType(e.target.value[0] === "D" ? "DRY" : "OILY");
+                    setIngredient("");
+                  }}
+                >
+                  {skinTypeOptions.map((code) => (
+                    <option key={code} value={code}>
+                      {describeSkinType(code)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : !demo ? (
+              <p className="rounded-xl bg-surface p-3 text-sm font-medium text-primary-800">
+                {describeSkinType(catalog.baumannType)}
+              </p>
+            ) : null}
+            <div>
+              <p className="mb-2 text-xs text-neutral-600">
+                {demo ? "탐색 성분 예시" : "내 리포트의 추천 성분"}
+              </p>
+              <ul className="flex flex-wrap gap-2">
+                {catalog.recommendedIngredients.map((name) => (
+                  <li
+                    key={name}
+                    className="rounded-lg border border-primary-200 bg-surface px-2 py-1 text-xs text-primary-800"
+                  >
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-semibold text-neutral-900">관심 고민</legend>
+            <div className="flex flex-wrap gap-2">
+              {shoppingConcerns.map((concern) => (
+                <button
+                  key={concern.value}
+                  type="button"
+                  aria-pressed={concerns.includes(concern.value)}
+                  className={
+                    concerns.includes(concern.value) ? "button-primary" : "button-secondary"
+                  }
+                  onClick={() =>
+                    setConcerns((old) =>
+                      old.includes(concern.value)
+                        ? old.filter((value) => value !== concern.value)
+                        : [...old, concern.value],
+                    )
+                  }
+                >
+                  {concern.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs leading-relaxed text-neutral-600">
+              선택한 고민의 탐색 성분 태그로 상품을 좁혀봅니다. 색소침착·모공 상태를 진단하거나 개선
+              효과를 보장하는 기능은 아닙니다.
+            </p>
+          </fieldset>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-xs text-neutral-600">
+              <span className="mb-2 flex items-center gap-1">
+                <SlidersHorizontal aria-hidden="true" className="h-3 w-3" />
+                성분 필터
+              </span>
+              <select
+                aria-label="성분 필터"
+                value={ingredient}
+                onChange={(e) => setIngredient(e.target.value)}
+                className="min-h-12 w-full rounded-xl border border-neutral-200 bg-surface p-2 text-sm text-neutral-900"
+              >
+                <option value="">모든 성분</option>
+                {ingredientOptions.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs text-neutral-600">
+              <span className="mb-2 block">정렬</span>
+              <select
+                aria-label="상품 정렬"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                className="min-h-12 w-full rounded-xl border border-neutral-200 bg-surface p-2 text-sm text-neutral-900"
+              >
+                <option value="recommended">{demo ? "구성 예시순" : "주력·대체순"}</option>
+                <option value="name">상품명순</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </details>
       <div
         id="shop-products"
         role="tabpanel"
@@ -322,64 +338,73 @@ export function SkinShop({ data }: { data?: ProductRecommendationResponse }) {
             SPF·PA·사용법 · 자외선 차단 가이드
           </Link>
         )}
-        <section
-          aria-labelledby="comparison-selection-heading"
-          className="space-y-3 rounded-2xl border border-primary-200 bg-primary-50 p-4"
+        <details
+          open={comparisonOpen}
+          onToggle={(event) => setComparisonOpen(event.currentTarget.open)}
         >
-          <h2 id="comparison-selection-heading" className="font-semibold text-primary-800">
-            화장품 비교 · {compareIds.length}/3개 선택
-          </h2>
-          <p className="text-xs leading-relaxed text-neutral-700">
-            같은 종류끼리 최대 3개 골라요. 정보가 없는 항목은 확인 필요로 표시하며, 가격이나
-            함량으로 순위를 정하지 않아요.
-          </p>
-          <p role="status" aria-atomic="true" className="text-sm leading-relaxed">
-            {compareMessage || "상품의 비교에 추가 버튼으로 골라보세요."}
-          </p>
-          {compareIds.length > 0 && (
-            <ul className="space-y-2">
-              {compareIds.map((id) => {
-                const entry = products.find((item) => item.product.id === id);
-                return (
-                  <li key={id} className="flex items-center gap-2 text-sm">
-                    <span className="min-w-0 flex-1">
-                      {entry?.product.productName ?? "선택한 상품"}
-                    </span>
-                    <button
-                      type="button"
-                      className="button-secondary shrink-0 px-3 text-xs"
-                      aria-label={`${entry?.product.productName ?? "상품"} 비교 선택 해제`}
-                      onClick={() => {
-                        setCompareIds((old) => old.filter((value) => value !== id));
-                        setCompareMessage("비교 선택을 해제했어요.");
-                      }}
-                    >
-                      빼기
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <Link
-            href={`/catalog/products/compare?${comparisonParams}`}
-            className="button-primary w-full"
+          <summary className="disclosure-heading">
+            상품 비교{compareIds.length > 0 ? ` · ${compareIds.length}개 선택` : ""}
+            <span aria-hidden="true">⌄</span>
+          </summary>
+          <section
+            aria-labelledby="comparison-selection-heading"
+            className="space-y-3 rounded-2xl border border-primary-200 bg-primary-50 p-4"
           >
-            선택 상품 비교 열기 ({compareIds.length})
-          </Link>
-          {compareIds.length > 0 && (
-            <button
-              type="button"
-              className="button-secondary w-full"
-              onClick={() => {
-                setCompareIds([]);
-                setCompareMessage("비교 선택을 모두 해제했어요.");
-              }}
+            <h2 id="comparison-selection-heading" className="font-semibold text-primary-800">
+              화장품 비교 · {compareIds.length}/3개 선택
+            </h2>
+            <p className="text-xs leading-relaxed text-neutral-700">
+              같은 종류끼리 최대 3개 골라요. 정보가 없는 항목은 확인 필요로 표시하며, 가격이나
+              함량으로 순위를 정하지 않아요.
+            </p>
+            <p role="status" aria-atomic="true" className="text-sm leading-relaxed">
+              {compareMessage || "상품의 비교에 추가 버튼으로 골라보세요."}
+            </p>
+            {compareIds.length > 0 && (
+              <ul className="space-y-2">
+                {compareIds.map((id) => {
+                  const entry = products.find((item) => item.product.id === id);
+                  return (
+                    <li key={id} className="flex items-center gap-2 text-sm">
+                      <span className="min-w-0 flex-1">
+                        {entry?.product.productName ?? "선택한 상품"}
+                      </span>
+                      <button
+                        type="button"
+                        className="button-secondary shrink-0 px-3 text-xs"
+                        aria-label={`${entry?.product.productName ?? "상품"} 비교 선택 해제`}
+                        onClick={() => {
+                          setCompareIds((old) => old.filter((value) => value !== id));
+                          setCompareMessage("비교 선택을 해제했어요.");
+                        }}
+                      >
+                        빼기
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <Link
+              href={`/catalog/products/compare?${comparisonParams}`}
+              className="button-primary w-full"
             >
-              비교 선택 모두 해제
-            </button>
-          )}
-        </section>
+              선택 상품 비교 열기 ({compareIds.length})
+            </Link>
+            {compareIds.length > 0 && (
+              <button
+                type="button"
+                className="button-secondary w-full"
+                onClick={() => {
+                  setCompareIds([]);
+                  setCompareMessage("비교 선택을 모두 해제했어요.");
+                }}
+              >
+                비교 선택 모두 해제
+              </button>
+            )}
+          </section>
+        </details>
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-base font-semibold text-neutral-900">
             {category === "ALL"

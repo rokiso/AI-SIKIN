@@ -50,28 +50,43 @@ const returningSummary: DashboardSummary = {
 describe("dashboard screen states", () => {
   it("guides a new guest to diagnosis and each real destination", () => {
     render(<DashboardView summary={emptySummary} />);
-    expect(
-      screen.getByRole("link", { name: "무료 AI 피부 진단 시작하기" }).getAttribute("href"),
-    ).toBe("/diagnostic");
-    expect(screen.getByText("정밀 피부 분석(바우만 16타입)")).toBeDefined();
+    expect(screen.getByRole("link", { name: "피부 문진 시작하기" }).getAttribute("href")).toBe(
+      "/diagnostic",
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveProperty(
+      "textContent",
+      "내 피부 관리,어디서부터 시작할까요?",
+    );
     expect(
       screen.getByRole("navigation", { name: "맞춤 관리 바로가기" }).querySelectorAll("a"),
     ).toHaveLength(8);
-    expect(screen.getByRole("link", { name: /자외선 차단 가이드/ }).getAttribute("href")).toBe(
-      "/catalog/products/sun-protection",
+    expect(
+      screen
+        .getByRole("navigation", { name: "맞춤 관리 바로가기" })
+        .querySelector('a[href="/catalog/products/sun-protection"]')
+        ?.getAttribute("href"),
+    ).toBe("/catalog/products/sun-protection");
+    expect(
+      screen
+        .getByRole("navigation", { name: "맞춤 관리 바로가기" })
+        .querySelector('a[href="/catalog/products/concerns"]')
+        ?.getAttribute("href"),
+    ).toBe("/catalog/products/concerns");
+    expect(
+      screen
+        .getByRole("navigation", { name: "맞춤 관리 바로가기" })
+        .querySelector('a[href="/catalog/products/guide"]')
+        ?.getAttribute("href"),
+    ).toBe("/catalog/products/guide");
+    expect(screen.getByRole("link", { name: /내 피부 관리 목표/ }).getAttribute("href")).toBe(
+      "/goals",
     );
-    expect(screen.getByRole("link", { name: /피부 고민별 관리 가이드/ }).getAttribute("href")).toBe(
-      "/catalog/products/concerns",
-    );
-    expect(screen.getByRole("link", { name: /스킨케어가 처음이라면/ }).getAttribute("href")).toBe(
-      "/catalog/products/guide",
-    );
-    expect(screen.getByRole("link", { name: /내 피부 관리 목표/ }).getAttribute("href")).toBe("/goals");
     expect(screen.queryByText("오늘 스냅샷 남기기")).toBeNull();
   });
 
   it("renders only the supplied report values and a member's unrecorded snapshot action", () => {
     render(<DashboardView summary={returningSummary} />);
+    fireEvent.click(screen.getByText("성분·피부 지표 자세히"));
     expect(screen.queryByText("OSNW")).toBeNull();
     expect(screen.getByText("지성 민감 색소침착 고민 적음 주름 피부")).toBeDefined();
     expect(screen.getByText("저장된 권장 성분")).toBeDefined();
@@ -102,7 +117,9 @@ describe("dashboard screen states", () => {
     );
     expect(screen.getByText("오늘의 피부 기록 완료")).toBeDefined();
     expect(screen.getByText("저장된 오늘의 피부 피드백")).toBeDefined();
-    expect(screen.getByRole("link", { name: /내 피부 관리 목표/ }).getAttribute("href")).toBe("/goals");
+    expect(screen.getByRole("link", { name: /내 피부 관리 목표/ }).getAttribute("href")).toBe(
+      "/goals",
+    );
     expect(screen.queryByText("오늘 스냅샷 남기기")).toBeNull();
   });
 

@@ -112,7 +112,7 @@ for (const width of [320, 1280]) {
     });
     await page.screenshot({ path: info.outputPath(`dictionary-start-${width}.png`) });
     await input.fill("Panthenol");
-    await page.locator("summary").click();
+    await card.locator("summary").click();
     await card.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath(`dictionary-detail-${width}.png`) });
     expect(writes).toEqual([]);
@@ -123,6 +123,8 @@ for (const width of [320, 1280]) {
 for (const entry of ["/catalog/products", "/catalog/products/guide"]) {
   test(`public ingredient dictionary is reachable from ${entry}`, async ({ page }) => {
     await page.goto(entry);
+    if (entry === "/catalog/products")
+      await page.locator("summary").filter({ hasText: "화장품 가이드" }).click();
     await page.getByRole("link", { name: /화장품 성분 사전/ }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.getByRole("heading", { name: "성분 이름, 쉽게 알아봐요" })).toBeVisible();

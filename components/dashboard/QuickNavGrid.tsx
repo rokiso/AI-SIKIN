@@ -53,38 +53,55 @@ const destinations = [
 ];
 
 export function QuickNavGrid() {
+  const primary = ["/snapshot", "/routine", "/goals"];
+  const labels: Record<string, string> = {
+    "/snapshot": "매일 기록",
+    "/routine": "내 루틴",
+    "/goals": "관리 목표",
+  };
   return (
-    <section aria-labelledby="dashboard-quicknav-heading" className="break-keep">
-      <h2 id="dashboard-quicknav-heading" className="mb-4 text-lg font-semibold text-neutral-900">
-        맞춤 관리 살펴보기
+    <section aria-labelledby="dashboard-quicknav-heading" className="space-y-4 break-keep">
+      <h2 id="dashboard-quicknav-heading" className="text-lg font-semibold text-neutral-900">
+        나의 관리
       </h2>
-      <nav aria-label="맞춤 관리 바로가기" className="space-y-3">
-        {destinations.map(({ href, title, description, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            className="flex min-h-11 items-center gap-3 rounded-xl border border-neutral-200 p-4 hover:bg-neutral-50"
-          >
-            <Icon
-              aria-hidden="true"
-              size={22}
-              strokeWidth={1.75}
-              className="shrink-0 text-primary-700"
-            />
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-neutral-900">{title}</span>
-              <span className="mt-1 block text-xs leading-relaxed text-neutral-600">
-                {description}
-              </span>
-            </span>
-            <ArrowUpRight
-              aria-hidden="true"
-              size={18}
-              strokeWidth={1.75}
-              className="shrink-0 text-neutral-600"
-            />
-          </Link>
-        ))}
+      <nav aria-label="맞춤 관리 바로가기" className="space-y-5">
+        <div className="grid grid-cols-3 gap-3">
+          {primary.map((href) => {
+            const item = destinations.find((d) => d.href === href)!;
+            const Icon = item.icon;
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-label={`${labels[href]} · ${item.title}`}
+                className="flex min-h-24 flex-col items-center justify-center gap-3 rounded-2xl bg-surface-muted px-2 py-4 text-center text-sm font-semibold text-neutral-900"
+              >
+                <Icon
+                  aria-hidden="true"
+                  size={22}
+                  strokeWidth={1.75}
+                  className="text-primary-700"
+                />
+                {labels[href]}
+              </Link>
+            );
+          })}
+        </div>
+        <details className="border-t border-neutral-100 pt-2">
+          <summary className="disclosure-heading">
+            가이드 더 보기<span aria-hidden="true">⌄</span>
+          </summary>
+          <div className="divide-y divide-neutral-100">
+            {destinations
+              .filter((d) => !primary.includes(d.href))
+              .map(({ href, title }) => (
+                <Link key={href} href={href} className="menu-row">
+                  {title}
+                  <ArrowUpRight aria-hidden="true" size={18} />
+                </Link>
+              ))}
+          </div>
+        </details>
       </nav>
     </section>
   );

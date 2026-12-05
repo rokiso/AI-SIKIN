@@ -25,14 +25,14 @@ export default function ProceduresPage() {
     <div className="break-keep">
       <PageHeading
         eyebrow="시술 가이드"
-        title="충분히 알아보고 결정해요"
+        title="시술 정보"
         description="시술의 작용 원리와 주의사항을 알아보고, 상담에서 확인할 질문을 준비해요."
       />
-      <MedicalDisclaimerNotice compact variant="procedure" />
-      <p className="mt-3 text-xs leading-relaxed text-neutral-600">{procedureDisclaimer}</p>
+      <p className="mb-5 text-xs leading-relaxed text-neutral-600">{procedureDisclaimer}</p>
       <Suspense fallback={<ProcedureSkeletons />}>
         <Catalog />
       </Suspense>
+      <MedicalDisclaimerNotice compact variant="procedure" />
     </div>
   );
 }

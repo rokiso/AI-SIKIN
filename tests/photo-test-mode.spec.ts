@@ -10,6 +10,8 @@ for (const path of ["/diagnostic", "/snapshot"]) {
       if (["POST", "PUT", "PATCH"].includes(r.method())) writes.push(r.url());
     });
     await page.goto(path);
+    if (path === "/diagnostic")
+      await page.locator("summary").filter({ hasText: "사진 선택 체험" }).click();
     await expect(page.getByRole("heading", { name: "사진 테스트 모드" })).toBeVisible();
     const image = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
@@ -66,6 +68,7 @@ test("guided camera preview never uploads and releases tracks", async ({ page })
     if (["POST", "PUT", "PATCH"].includes(request.method())) writes.push(request.url());
   });
   await page.goto("/diagnostic");
+  await page.locator("summary").filter({ hasText: "사진 선택 체험" }).click();
   await page.getByRole("button", { name: "가이드 카메라로 촬영" }).click();
   await page.getByRole("button", { name: "카메라 켜기", exact: true }).click();
   await expect(page.getByRole("button", { name: "촬영", exact: true })).toBeEnabled();

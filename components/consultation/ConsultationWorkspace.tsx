@@ -172,21 +172,30 @@ export function ConsultationWorkspace({
     <div id="consultation-workspace" className="space-y-6 break-words">
       <section
         aria-labelledby="note-mode-heading"
-        className="space-y-3 rounded-2xl border border-primary-200 bg-primary-50 p-4 text-sm leading-relaxed"
+        className="space-y-3 rounded-2xl bg-surface-muted p-4 text-sm leading-relaxed"
       >
         <h2 id="note-mode-heading" className="font-semibold text-primary-800">
           {isMember ? "로그인 계정에 직접 저장하는 노트" : "로그인 전 · 이 화면에서만 작성"}
         </h2>
-        <p>
-          {isMember
-            ? "저장 버튼을 눌렀을 때만 현재 계정에 저장해요. 기존 기록은 직접 고른 내용만 담고 자동 전송하지 않아요."
-            : "이 화면을 나가거나 새로고침하면 입력이 사라져요. 기기나 서버에 저장하지 않아요. 계정 저장과 기존 기록 선택은 로그인 후 이용할 수 있어요. 필요한 내용은 먼저 복사해 두세요."}
+        <p className="text-sm text-neutral-600">
+          {isMember ? "내 계정에 저장하는 공간이에요." : "로그인 전에는 계정에 저장되지 않아요."}
         </p>
-        <p>
-          건강과 관련된 개인 내용이 담길 수 있어요. 주민등록번호·연락처 등 불필요한 정보는 적지
-          마세요. 복사·인쇄한 내용은 직접 관리하고, 공용 기기에서는 사용 후 계정 노트를 비우거나
-          로그아웃해 주세요.
-        </p>
+        <details>
+          <summary className="disclosure-heading">
+            저장 방식 안내<span aria-hidden="true">⌄</span>
+          </summary>
+
+          <p>
+            {isMember
+              ? "저장 버튼을 눌렀을 때만 현재 계정에 저장해요. 기존 기록은 직접 고른 내용만 담고 자동 전송하지 않아요."
+              : "이 화면을 나가거나 새로고침하면 입력이 사라져요. 기기나 서버에 저장하지 않아요. 계정 저장과 기존 기록 선택은 로그인 후 이용할 수 있어요. 필요한 내용은 먼저 복사해 두세요."}
+          </p>
+          <p>
+            건강과 관련된 개인 내용이 담길 수 있어요. 주민등록번호·연락처 등 불필요한 정보는 적지
+            마세요. 복사·인쇄한 내용은 직접 관리하고, 공용 기기에서는 사용 후 계정 노트를 비우거나
+            로그아웃해 주세요.
+          </p>
+        </details>
         {!isMember && <SocialAuthModal triggerLabel="로그인하고 계정 노트 이용하기" />}
       </section>
       {offeredSources && (

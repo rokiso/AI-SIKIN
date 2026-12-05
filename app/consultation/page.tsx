@@ -15,7 +15,7 @@ export default async function ConsultationPage() {
       <div className="print:hidden">
         <PageHeading
           eyebrow="피부 상담 준비 노트"
-          title="관찰한 것과 궁금한 것을 나눠요"
+          title="상담 노트"
           description="상담에서 말하고 싶은 내용을 직접 정리해요. 원인이나 피부 질환을 자동으로 판단하지 않아요."
         />
       </div>

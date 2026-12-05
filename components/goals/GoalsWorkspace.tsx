@@ -216,17 +216,26 @@ export function GoalsWorkspace({
   return (
     <div className="space-y-6">
       <section
-        className="space-y-3 rounded-2xl border border-primary-200 bg-primary-50 p-4 text-sm leading-relaxed"
+        className="space-y-3 rounded-2xl bg-surface-muted p-4 text-sm leading-relaxed"
         aria-labelledby="goals-mode-heading"
       >
         <h2 id="goals-mode-heading" className="font-semibold text-primary-800">
           {isMember ? "로그인 계정에 직접 저장하는 목표" : "로그인 전 · 현재 탭에서만 체험"}
         </h2>
-        <p>
-          {isMember
-            ? "목표 저장을 눌렀을 때만 현재 계정에 저장해요. 체험 내용은 자동으로 옮기지 않아요."
-            : "체험 목표는 현재 탭의 브라우저에만 보관하고 계정·서버에는 저장하지 않아요. 탭을 닫으면 사라질 수 있어요. 공용 기기에서는 사용 후 체험을 비워 주세요."}
+        <p className="text-sm text-neutral-600">
+          {isMember ? "내 계정에 저장하는 공간이에요." : "로그인 전에는 계정에 저장되지 않아요."}
         </p>
+        <details>
+          <summary className="disclosure-heading">
+            저장 방식 안내<span aria-hidden="true">⌄</span>
+          </summary>
+
+          <p>
+            {isMember
+              ? "목표 저장을 눌렀을 때만 현재 계정에 저장해요. 체험 내용은 자동으로 옮기지 않아요."
+              : "체험 목표는 현재 탭의 브라우저에만 보관하고 계정·서버에는 저장하지 않아요. 탭을 닫으면 사라질 수 있어요. 공용 기기에서는 사용 후 체험을 비워 주세요."}
+          </p>
+        </details>
         {!isMember && <SocialAuthModal triggerLabel="로그인하고 계정 목표 이용하기" />}
         {isMember && trial.length > 0 && (
           <>

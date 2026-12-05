@@ -241,7 +241,7 @@ export function RoutineWorkspace({
     <div className="space-y-6">
       <section
         aria-labelledby="routine-mode-heading"
-        className="space-y-3 rounded-2xl border border-primary-200 bg-primary-50 p-4 text-sm leading-relaxed text-neutral-700"
+        className="space-y-3 rounded-2xl bg-surface-muted p-4 text-sm leading-relaxed text-neutral-700"
       >
         <h2 id="routine-mode-heading" className="font-semibold text-primary-800">
           {isMember
@@ -250,11 +250,20 @@ export function RoutineWorkspace({
               : "로그인 계정에 저장하는 루틴"
             : "로그인 전 · 현재 탭에서 체험"}
         </h2>
-        <p>
-          {isMember
-            ? "변경에 성공하면 현재 로그인한 계정에 저장돼요. 체험 내용은 자동으로 계정에 옮기지 않아요."
-            : "서버나 계정에는 저장하지 않아요. 현재 탭의 브라우저 임시 보관을 사용하므로 탭을 닫으면 사라질 수 있어요. 공유 기기라면 체험 후 내용을 비워 주세요."}
+        <p className="text-sm text-neutral-600">
+          {isMember ? "내 계정에 저장하는 공간이에요." : "로그인 전에는 계정에 저장되지 않아요."}
         </p>
+        <details>
+          <summary className="disclosure-heading">
+            저장 방식 안내<span aria-hidden="true">⌄</span>
+          </summary>
+
+          <p>
+            {isMember
+              ? "변경에 성공하면 현재 로그인한 계정에 저장돼요. 체험 내용은 자동으로 계정에 옮기지 않아요."
+              : "서버나 계정에는 저장하지 않아요. 현재 탭의 브라우저 임시 보관을 사용하므로 탭을 닫으면 사라질 수 있어요. 공유 기기라면 체험 후 내용을 비워 주세요."}
+          </p>
+        </details>
         {!isMember && (
           <>
             <p>

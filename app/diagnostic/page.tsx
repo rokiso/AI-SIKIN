@@ -17,13 +17,20 @@ export default function DiagnosticPage() {
     return (
       <div className="space-y-6 break-keep">
         <PageHeading
-          eyebrow="사진 테스트"
-          title="사진 선택을 체험해 보세요"
-          description="테스트 모드에서는 사진을 저장하거나 피부를 분석하지 않습니다."
+          eyebrow="피부 문진"
+          title="내 피부 습관 알아보기"
+          description="문진으로 평소 피부 상태를 돌아봐요. 사진 AI 분석은 준비 중이에요."
         />
-        <MedicalDisclaimerNotice compact />
-        <LocalPhotoPreview allowAdjustment />
         <SurveyEntry />
+        <details className="border-t border-neutral-100 pt-2">
+          <summary className="disclosure-heading">
+            사진 선택 체험<span aria-hidden="true">⌄</span>
+          </summary>
+          <div className="pt-4">
+            <LocalPhotoPreview allowAdjustment />
+          </div>
+        </details>
+        <MedicalDisclaimerNotice compact />
       </div>
     );
   return (

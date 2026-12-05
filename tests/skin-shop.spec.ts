@@ -8,7 +8,8 @@ for (const width of [320, 1280])
     });
     await page.setViewportSize({ width, height: 960 });
     await page.goto("/catalog/products");
-    await expect(page.getByRole("heading", { name: "피부로 고르는 뷰티 스토어" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "화장품 찾기" })).toBeVisible();
+    await page.locator("summary").filter({ hasText: "피부 조건 · 상세 필터" }).click();
     await expect(page.getByLabel("예시 피부 타입")).toBeVisible();
     await expect(page.getByLabel("예시 피부 타입")).not.toContainText(/\b[OD][SR][PN][WT]\b/);
     await expect(page.locator("article")).toHaveCount(8);
@@ -76,6 +77,7 @@ for (const width of [320, 1280])
       true,
     );
     await page.reload();
+    await page.locator("summary").filter({ hasText: "피부 조건 · 상세 필터" }).click();
     await expect(page.getByLabel("예시 피부 타입")).toHaveValue("DSNW");
     expect(catalogRequests).toEqual([]);
   });

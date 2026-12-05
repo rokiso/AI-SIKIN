@@ -108,6 +108,7 @@ test("list selection can be removed explicitly and resets on sample-context chan
     .first()
     .getByRole("button", { name: /비교에 추가/ })
     .click();
+  await page.locator("summary").filter({ hasText: "피부 조건 · 상세 필터" }).click();
   await page.getByRole("combobox", { name: "피부 특성", exact: true }).selectOption("COMBINATION");
   await expect(page.getByRole("heading", { name: /화장품 비교 · 0\/3개 선택/ })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "예시 조건이 바뀌어" })).toBeVisible();

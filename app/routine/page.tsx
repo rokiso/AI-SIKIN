@@ -14,7 +14,7 @@ export default async function RoutinePage() {
     <div className="space-y-6 break-keep">
       <PageHeading
         eyebrow="내 스킨케어 루틴"
-        title="가진 제품으로, 간단하게"
+        title="내 스킨케어 루틴"
         description="지금 잘 맞는 제품부터 정리해요. 제품을 더 사거나 모든 단계를 채울 필요는 없어요."
       />
       <RoutineWorkspace key={session.userId ?? "trial"} isMember={session.isAuthenticated} />

@@ -325,7 +325,7 @@ for (const entry of ["/", "/mypage"])
     await page.goto(entry);
     await page.getByRole("link", { name: /내 스킨케어 루틴/ }).click();
     await expect(page).toHaveURL(/\/routine$/);
-    await expect(page.getByRole("heading", { name: "가진 제품으로, 간단하게" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "내 스킨케어 루틴" })).toBeVisible();
     await page.getByRole("button", { name: "이전 페이지로 이동" }).click();
     await expect(page).toHaveURL(new RegExp(`${entry}$`));
   });
