@@ -5,6 +5,16 @@ import { NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { AuthError, privateHeaders, smallJson } from "@/lib/auth/response";
 import type { z } from "zod";
+import { UploadError } from "@/lib/diagnostic/upload-types";
+import { isPhotoTestMode } from "@/lib/photo-test-mode";
+export function requireSnapshotPhotosEnabled() {
+  if (isPhotoTestMode())
+    throw new AuthError(
+      403,
+      "SNAPSHOT_PHOTOS_DISABLED",
+      "현재 사진 저장 기능은 준비 중입니다. 기기 내 체험을 이용해 주세요.",
+    );
+}
 export async function requireSnapshotMember() {
   const identity = await resolveRequestIdentity(readSessionCookies(await cookies()));
   if (identity.kind !== "member")
@@ -27,7 +37,7 @@ export async function snapshotInput<T>(request: Request, schema: z.ZodType<T>) {
 
 export function snapshotFailure(error: unknown) {
   unstable_rethrow(error);
-  if (error instanceof AuthError)
+  if (error instanceof AuthError || error instanceof UploadError)
     return NextResponse.json(
       { success: false, error: { code: error.code, message: error.message } },
       { status: error.status, headers: privateHeaders },
