@@ -13,6 +13,7 @@ export default defineConfig({
     include: ["tests/database/**/*.test.ts"],
     environment: "node",
     env: {
+      CSAT_ENABLED: "1",
       PHOTO_TEST_MODE: "0",
       DIAGNOSTIC_PHOTOS_ENABLED: "1",
       SNAPSHOT_AI_ENABLED: "1",

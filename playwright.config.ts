@@ -53,6 +53,7 @@ export default defineConfig({
       // GET/PUT requests are intercepted; this never configures a real AWS account.
       env: {
         PORT: "3000",
+        CSAT_ENABLED: "1",
         PHOTO_TEST_MODE: "0",
         DIAGNOSTIC_PHOTOS_ENABLED: "1",
         SNAPSHOT_AI_ENABLED: "1",

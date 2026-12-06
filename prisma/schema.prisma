@@ -62,6 +62,7 @@ model User {
   consentHistory     UserConsentHistory[]
   skincareRoutine    SkincareRoutine?
   consultationNote   ConsultationNote?
+  csatSurvey         CsatSurvey?
   skincareGoals      SkincareGoals?
   photoDeletions PhotoDeletion[]
   createdAt          DateTime             @default(now()) @db.Timestamptz @map("created_at")
@@ -635,4 +636,41 @@ model ConsultationNote {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("consultation_notes")
+}
+
+// One lifetime survey per member; terminal choices survive deletion of a report.
+enum CsatStatus {
+  COMPLETED
+  DISMISSED_TEMPORARY
+  DISMISSED_PERMANENT
+}
+
+model CsatSurvey {
+  id String @id @default(uuid())
+  userId String @unique @map("user_id")
+  firstReportId String @map("first_report_id")
+  status CsatStatus
+  rating Int?
+  satisfiedCategory String? @map("satisfied_category")
+  feedbackComment String? @db.VarChar(100) @map("feedback_comment")
+  dismissedUntil DateTime? @db.Timestamptz @map("dismissed_until")
+  createdAt DateTime @default(now()) @db.Timestamptz @map("created_at")
+  updatedAt DateTime @updatedAt @db.Timestamptz @map("updated_at")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  receipts CsatActionReceipt[]
+  @@map("csat_surveys")
+}
+
+// Receipts make an old retry harmless even after a later temporary dismissal.
+// No raw idempotency keys or free-text feedback are duplicated here.
+model CsatActionReceipt {
+  id String @id @default(uuid())
+  surveyId String @map("survey_id")
+  keyDigest String @map("key_digest")
+  payloadDigest String @map("payload_digest")
+  status CsatStatus
+  processedAt DateTime @db.Timestamptz @map("processed_at")
+  survey CsatSurvey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  @@unique([surveyId, keyDigest])
+  @@map("csat_action_receipts")
 }

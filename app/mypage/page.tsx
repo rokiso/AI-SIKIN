@@ -1,3 +1,4 @@
+import { CsatSurveyGate } from "@/components/diagnostic/CsatSurveyGate";
 import { SocialAuthModal, LogoutButton } from "@/components/auth/SocialAuthModal";
 import Link from "next/link";
 import { ChevronRight, UserRound } from "lucide-react";
@@ -5,7 +6,11 @@ import { MyHistory } from "@/components/mypage/MyHistory";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { getAppUserSession } from "@/lib/session/server";
 import { AccountDeletionModal } from "@/components/mypage/AccountDeletionModal";
-import { isAccountDeletionEnabled, isSnapshotMilestonesEnabled } from "@/lib/server-env";
+import {
+  isCsatEnabled,
+  isAccountDeletionEnabled,
+  isSnapshotMilestonesEnabled,
+} from "@/lib/server-env";
 import { StreakBadge } from "@/components/snapshot/StreakBadge";
 
 export default async function MyPage() {
@@ -36,6 +41,7 @@ export default async function MyPage() {
         {!session.isAuthenticated && <SocialAuthModal />}
       </section>
       <MyHistory />
+      {session.isAuthenticated && isCsatEnabled() && <CsatSurveyGate />}
       <nav aria-label="내 관리 메뉴" className="divide-y divide-neutral-100">
         {[
           ["/snapshot", "매일 기록"],

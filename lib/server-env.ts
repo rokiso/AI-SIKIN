@@ -11,6 +11,13 @@ export function isSnapshotAiEnabled(): boolean {
   return process.env.SNAPSHOT_AI_ENABLED === "1";
 }
 
+// Opt in only after the CSAT migration has been applied to the target database.
+export function isCsatEnabled(): boolean {
+  const value = process.env.CSAT_ENABLED;
+  if (value) return value === "1";
+  return process.env.NODE_ENV !== "production" && process.env.VERCEL !== "1";
+}
+
 const databaseUrlSchema = z.url({ protocol: /^postgres(?:ql)?$/ });
 
 export function getProcedureCatalogSource(): "published" | "database" {

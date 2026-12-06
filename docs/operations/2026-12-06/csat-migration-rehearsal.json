@@ -1,0 +1,18 @@
+{
+  "isolatedLocalOnly": true,
+  "productionApplied": false,
+  "checks": [
+    {
+      "case": "22 to 23 additive release",
+      "passed": true
+    },
+    {
+      "case": "repeat leaves history and data unchanged",
+      "passed": true
+    },
+    {
+      "case": "mismatched history rejected",
+      "passed": true
+    }
+  ]
+}

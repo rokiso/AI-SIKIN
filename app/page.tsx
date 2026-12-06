@@ -1,3 +1,5 @@
+import { CsatSurveyGate } from "@/components/diagnostic/CsatSurveyGate";
+import { isCsatEnabled } from "@/lib/server-env";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
@@ -19,9 +21,18 @@ async function DashboardContent() {
     console.error("[dashboard] Summary rendering failed");
     return <DashboardFailure />;
   }
-  return <DashboardView summary={summary} />;
+  return (
+    <>
+      <DashboardView summary={summary} />
+      {summary.user.isAuthenticated && isCsatEnabled() && <CsatSurveyGate />}
+    </>
+  );
 }
 
 export default function HomePage() {
-  return <Suspense fallback={<DashboardSkeleton />}><DashboardContent /></Suspense>;
+  return (
+    <Suspense fallback={<DashboardSkeleton />}>
+      <DashboardContent />
+    </Suspense>
+  );
 }
