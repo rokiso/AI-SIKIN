@@ -48,6 +48,9 @@ export default async function ProductsPage({
         </nav>
       </details>
       <p className="text-xs leading-relaxed text-neutral-600">{cosmeticDisclaimer}</p>
+      <Link href="/guide/consumer-protection?tab=cosmetics" className="menu-row">
+        제품 문제·트러블 환불 안내<span aria-hidden="true">›</span>
+      </Link>
       <MedicalDisclaimerNotice compact variant="cosmetic" />
     </div>
   );

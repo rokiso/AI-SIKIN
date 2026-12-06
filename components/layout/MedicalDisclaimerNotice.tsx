@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 
 export const medicalNotices = {
@@ -46,6 +47,9 @@ export function MedicalDisclaimerNotice({
             이용 안내 자세히
           </summary>
           {detailContent}
+          <Link href="/guide/consumer-protection" className="menu-row">
+            환불·분쟁 도움말<span aria-hidden="true">›</span>
+          </Link>
         </details>
       )}
     </aside>

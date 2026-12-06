@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import type { ProductView } from "@/lib/catalog/types";
@@ -89,6 +90,13 @@ export function ProductDetailDialog({
           reportId={reportId}
           redirectPath={product.redirectPath}
         />
+        <Link
+          href="/guide/consumer-protection?tab=cosmetics"
+          onClick={dismiss}
+          className="menu-row"
+        >
+          제품 문제·트러블 환불 안내<span aria-hidden="true">›</span>
+        </Link>
         <p className="text-xs leading-relaxed text-neutral-600">{cosmeticDisclaimer}</p>
         {!demo && (
           <p className="text-xs leading-relaxed text-neutral-600">

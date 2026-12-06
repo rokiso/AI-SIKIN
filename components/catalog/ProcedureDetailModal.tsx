@@ -124,6 +124,13 @@ export function ProcedureDetailModal({ id, close }: { id: string; close: () => v
               ))}
             </ol>
             <ChecklistClipboardButton questions={data.checklistQuestions} />
+            <Link
+              href="/guide/consumer-protection?tab=procedures"
+              onClick={close}
+              className="menu-row"
+            >
+              시술 후 이상 반응·분쟁 도움말<span aria-hidden="true">›</span>
+            </Link>
           </section>
         </>
       )}

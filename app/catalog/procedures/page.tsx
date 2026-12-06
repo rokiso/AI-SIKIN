@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { PageHeading } from "@/components/ui/PageHeading";
@@ -32,6 +33,9 @@ export default function ProceduresPage() {
       <Suspense fallback={<ProcedureSkeletons />}>
         <Catalog />
       </Suspense>
+      <Link href="/guide/consumer-protection?tab=procedures" className="menu-row">
+        시술 후 이상 반응·분쟁 도움말<span aria-hidden="true">›</span>
+      </Link>
       <MedicalDisclaimerNotice compact variant="procedure" />
     </div>
   );

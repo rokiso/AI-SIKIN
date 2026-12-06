@@ -10,7 +10,7 @@ export function ChecklistClipboardButton({
 }: {
   questions: string[];
   copyText?: string;
-  variant?: "checklist" | "defense";
+  variant?: "checklist" | "defense" | "evidence";
 }) {
   const [status, setStatus] = useState<"idle" | "busy" | "copied" | "fallback">("idle");
   const lock = useRef(false);
@@ -68,22 +68,30 @@ export function ChecklistClipboardButton({
           ? "복사 완료"
           : status === "busy"
             ? "복사 중…"
-            : variant === "defense"
-              ? "상담 질문지 복사하기"
-              : "상담 체크리스트 복사"}
+            : variant === "evidence"
+              ? "필수 증빙 서류 체크리스트 복사"
+              : variant === "defense"
+                ? "상담 질문지 복사하기"
+                : "상담 체크리스트 복사"}
       </button>
       <p ref={notice} role="status" className="scroll-mb-4 text-sm text-neutral-700">
         {status === "copied"
-          ? variant === "defense"
-            ? "상담 체크리스트가 복사되었습니다."
-            : "상담 체크리스트 3문항이 복사되었습니다."
+          ? variant === "evidence"
+            ? "체크리스트가 클립보드에 복사되었습니다."
+            : variant === "defense"
+              ? "상담 체크리스트가 복사되었습니다."
+              : "상담 체크리스트 3문항이 복사되었습니다."
           : status === "fallback"
-            ? "자동 복사를 사용할 수 없습니다. 아래 질문을 길게 누르거나 선택해 직접 복사해 주세요."
+            ? variant === "evidence"
+              ? "클립보드 복사에 실패했습니다. 아래 텍스트를 길게 누르거나 선택해 직접 복사해 주세요."
+              : "자동 복사를 사용할 수 없습니다. 아래 질문을 길게 누르거나 선택해 직접 복사해 주세요."
             : ""}
       </p>
       {status === "fallback" && (
         <label className="block space-y-2 text-sm font-medium text-neutral-800">
-          <span>직접 복사할 상담 질문</span>
+          <span>
+            {variant === "evidence" ? "직접 복사할 증빙 체크리스트" : "직접 복사할 상담 질문"}
+          </span>
           <textarea
             ref={field}
             readOnly
